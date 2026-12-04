@@ -2,9 +2,12 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  EmbedBuilder,
+  ContainerBuilder,
+  SectionBuilder,
+  ThumbnailBuilder,
   type VoiceChannel,
 } from 'discord.js';
+import { Colors, NO_MENTIONS, separator, text, V2 } from '../../ui.js';
 import { connectedCount, isHidden, isInChannel, isLocked } from './channels.js';
 import { channels, config } from './store.js';
 
@@ -13,49 +16,70 @@ const button = (action: string, channelId: string, label: string, emoji: string,
 
 export function buildPanel(channel: VoiceChannel) {
   const ownerId = channels.get()[channel.id]?.ownerId;
+  const owner = ownerId ? channel.guild.members.cache.get(ownerId) : undefined;
   const locked = isLocked(channel);
   const hidden = isHidden(channel);
   const ownerPresent = ownerId ? isInChannel(channel, ownerId) : false;
   const id = channel.id;
 
-  const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle('🎛️ Panneau de contrôle')
-    .setDescription(
-      `Propriétaire : ${ownerId ? `<@${ownerId}>` : '*aucun*'}${ownerPresent ? '' : ' *(absent — revendicable)*'}\n` +
-        'Utilise les boutons ci-dessous pour personnaliser ce salon.',
+  const limit = channel.userLimit === 0 ? '∞' : String(channel.userLimit);
+  const header = text(
+    `## 🔊 ${channel.name}\n` +
+      `👑 ${ownerId ? `<@${ownerId}>` : '*aucun propriétaire*'}` +
+      (ownerPresent ? '' : '\n-# Le propriétaire est absent : n’importe qui dans le salon peut le **revendiquer**.'),
+  );
+
+  const container = new ContainerBuilder().setAccentColor(locked ? Colors.danger : hidden ? Colors.warning : Colors.success);
+
+  // En-tête avec l'avatar du propriétaire quand il est connu.
+  if (owner) {
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(header)
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(owner.displayAvatarURL({ size: 128 }))),
+    );
+  } else {
+    container.addTextDisplayComponents(header);
+  }
+
+  container
+    .addTextDisplayComponents(
+      text(
+        [
+          `👥 **${connectedCount(channel)} / ${limit}**`,
+          locked ? '🔒 **Verrouillé**' : '🔓 **Ouvert**',
+          hidden ? '🙈 **Masqué**' : '👁️ **Visible**',
+        ].join('　·　'),
+      ),
     )
-    .addFields(
-      { name: 'Nom', value: channel.name, inline: true },
-      {
-        name: 'Membres',
-        value: `${connectedCount(channel)} / ${channel.userLimit === 0 ? '∞' : channel.userLimit}`,
-        inline: true,
-      },
-      { name: 'Accès', value: locked ? '🔒 Verrouillé' : '🔓 Ouvert', inline: true },
-      { name: 'Visibilité', value: hidden ? '🙈 Masqué' : '👁️ Visible', inline: true },
+    .addSeparatorComponents(separator())
+    .addTextDisplayComponents(text('-# ⚙️ **Paramètres du salon**'))
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        button('rename', id, 'Renommer', '✏️'),
+        button('limit', id, 'Limite', '👥'),
+        button('lock', id, locked ? 'Déverrouiller' : 'Verrouiller', locked ? '🔓' : '🔒'),
+        button('hide', id, hidden ? 'Afficher' : 'Masquer', hidden ? '👁️' : '🙈'),
+      ),
+    )
+    .addTextDisplayComponents(text('-# 🛡️ **Gestion des membres**'))
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        button('permit', id, 'Autoriser', '✅', ButtonStyle.Success),
+        button('reject', id, 'Bloquer', '⛔', ButtonStyle.Danger),
+        button('kick', id, 'Expulser', '👢', ButtonStyle.Danger),
+      ),
+    )
+    .addTextDisplayComponents(text('-# 👑 **Propriété**'))
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        button('transfer', id, 'Transférer', '👑', ButtonStyle.Primary),
+        button('claim', id, 'Revendiquer', '🙋', ButtonStyle.Primary),
+        ...(config.get().rememberSettings ? [button('forget', id, 'Oublier mes réglages', '🧹')] : []),
+      ),
     );
 
-  const rows = [
-    new ActionRowBuilder<ButtonBuilder>().addComponents(
-      button('rename', id, 'Renommer', '✏️'),
-      button('limit', id, 'Limite', '👥'),
-      button('lock', id, locked ? 'Déverrouiller' : 'Verrouiller', locked ? '🔓' : '🔒'),
-      button('hide', id, hidden ? 'Afficher' : 'Masquer', hidden ? '👁️' : '🙈'),
-    ),
-    new ActionRowBuilder<ButtonBuilder>().addComponents(
-      button('permit', id, 'Autoriser', '✅', ButtonStyle.Success),
-      button('reject', id, 'Bloquer', '⛔', ButtonStyle.Danger),
-      button('kick', id, 'Expulser', '👢', ButtonStyle.Danger),
-    ),
-    new ActionRowBuilder<ButtonBuilder>().addComponents(
-      button('transfer', id, 'Transférer', '👑', ButtonStyle.Primary),
-      button('claim', id, 'Revendiquer', '🙋', ButtonStyle.Primary),
-      ...(config.get().rememberSettings ? [button('forget', id, 'Oublier mes réglages', '🧹')] : []),
-    ),
-  ];
-
-  return { embeds: [embed], components: rows };
+  return { components: [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
 }
 
 export async function sendPanel(channel: VoiceChannel): Promise<void> {
@@ -78,7 +102,8 @@ export function schedulePanelRefresh(channel: VoiceChannel): void {
       const messageId = channels.get()[channel.id]?.panelMessageId;
       if (!messageId) return;
       const message = await channel.messages.fetch(messageId).catch(() => null);
-      await message?.edit(buildPanel(channel)).catch(() => {});
+      // content/embeds vidés pour convertir un éventuel ancien panneau (embed) en V2.
+      await message?.edit({ ...buildPanel(channel), content: null, embeds: [] }).catch(() => {});
     }, 1_500),
   );
 }

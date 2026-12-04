@@ -1,8 +1,9 @@
-import { ChannelType, Events, GatewayIntentBits, MessageFlags, Partials, type Client } from 'discord.js';
+import { ChannelType, Events, GatewayIntentBits, Partials, type Client } from 'discord.js';
 import { env } from '../../env.js';
+import { editNotice, ephemeralNotice } from '../../ui.js';
 import { commandNames, commands, handleCloseButton, handleCommand } from './commands.js';
 import { config, tickets } from './store.js';
-import { isTicket, onThreadUpdate, relayFromStaff, relayFromUser } from './tickets.js';
+import { dmNotice, isTicket, onThreadUpdate, relayFromStaff, relayFromUser } from './tickets.js';
 
 export { commands };
 
@@ -35,7 +36,7 @@ export function setup(client: Client): void {
     } catch (err) {
       console.error('[modmail] message :', err);
       if (message.channel.type === ChannelType.DM) {
-        await message.reply('❌ Une erreur est survenue, ton message n’a pas pu être transmis.').catch(() => {});
+        await message.reply(dmNotice('❌ Une erreur est survenue, ton message n’a pas pu être transmis.')).catch(() => {});
       }
     }
   });
@@ -64,8 +65,8 @@ export function setup(client: Client): void {
       console.error('[modmail] interaction :', err);
       const content = `❌ Erreur : ${err instanceof Error ? err.message : 'inconnue'}`;
       if (interaction.isRepliable()) {
-        if (interaction.deferred || interaction.replied) await interaction.editReply(content).catch(() => {});
-        else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
+        if (interaction.deferred || interaction.replied) await interaction.editReply(editNotice(content)).catch(() => {});
+        else await interaction.reply(ephemeralNotice(content)).catch(() => {});
       }
     }
   });

@@ -1,5 +1,6 @@
 import {
   ActionRowBuilder,
+  ContainerBuilder,
   MessageFlags,
   ModalBuilder,
   PermissionFlagsBits as F,
@@ -25,6 +26,7 @@ import {
   setLocked,
   setOwner,
 } from './channels.js';
+import { Colors, editNotice, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, text, V2 } from '../../ui.js';
 import { schedulePanelRefresh } from './panel.js';
 import { addToList, channels, config, removeFromList, savePrefs, userPrefs } from './store.js';
 
@@ -51,7 +53,7 @@ function canRename(channelId: string): number {
   return recent.length < 2 ? 0 : RENAME_WINDOW_MS - (now - recent[0]!);
 }
 
-const ephemeral = (content: string) => ({ content, flags: MessageFlags.Ephemeral } as const);
+const ephemeral = ephemeralNotice;
 
 /** Accuse réception (les actions peuvent prendre plus de 3 s). */
 async function defer(i: ComponentInteraction): Promise<void> {
@@ -60,7 +62,26 @@ async function defer(i: ComponentInteraction): Promise<void> {
 }
 
 async function done(i: ComponentInteraction, content: string): Promise<void> {
-  await i.editReply({ content, components: [] });
+  await i.editReply(editNotice(content));
+}
+
+/** Remplace le menu de sélection éphémère par une notice. */
+async function updateNotice(i: AnySelectMenuInteraction<'cached'>, content: string): Promise<void> {
+  await i.update({ components: [notice(content)], flags: V2, allowedMentions: NO_MENTIONS });
+}
+
+/** Prompt éphémère : titre, explication et menu, regroupés dans un container. */
+function prompt(title: string, description: string, row: ActionRowBuilder<UserSelectMenuBuilder | StringSelectMenuBuilder>, color: number) {
+  return {
+    components: [
+      new ContainerBuilder()
+        .setAccentColor(color)
+        .addTextDisplayComponents(text(`### ${title}\n${description}`))
+        .addActionRowComponents(row),
+    ],
+    flags: EPHEMERAL_V2,
+    allowedMentions: NO_MENTIONS,
+  };
 }
 
 export async function handleComponent(i: ComponentInteraction): Promise<void> {
@@ -117,7 +138,7 @@ export async function handleComponent(i: ComponentInteraction): Promise<void> {
   } catch (err) {
     console.error(`[tempvoice] action "${action}" :`, err);
     const content = '❌ Une erreur est survenue. Vérifie que le bot a bien les permissions nécessaires.';
-    if (i.deferred || i.replied) await i.editReply({ content, components: [] }).catch(() => {});
+    if (i.deferred || i.replied) await i.editReply(editNotice(content)).catch(() => {});
     else await i.reply(ephemeral(content)).catch(() => {});
   }
 }
@@ -227,14 +248,12 @@ async function showUserSelect(i: ButtonInteraction<'cached'>, { channel }: Ctx, 
     .setPlaceholder(action === 'permit' ? 'Qui autoriser ?' : 'Qui bloquer ?')
     .setMinValues(1)
     .setMaxValues(10);
-  await i.reply({
-    content:
-      action === 'permit'
-        ? '✅ Choisis les membres qui pourront voir et rejoindre ton salon, même verrouillé.'
-        : '⛔ Choisis les membres à bloquer (ils seront déconnectés s’ils sont présents).',
-    components: [new ActionRowBuilder<UserSelectMenuBuilder>().addComponents(menu)],
-    flags: MessageFlags.Ephemeral,
-  });
+  const row = new ActionRowBuilder<UserSelectMenuBuilder>().addComponents(menu);
+  await i.reply(
+    action === 'permit'
+      ? prompt('✅ Autoriser des membres', 'Ils pourront voir et rejoindre ton salon, même verrouillé ou masqué.', row, Colors.success)
+      : prompt('⛔ Bloquer des membres', 'Ils ne pourront plus voir ni rejoindre ton salon, et seront déconnectés s’ils sont présents.', row, Colors.danger),
+  );
 }
 
 function selectedUsers(i: AnySelectMenuInteraction<'cached'>, ownerId: string): string[] {
@@ -244,7 +263,7 @@ function selectedUsers(i: AnySelectMenuInteraction<'cached'>, ownerId: string): 
 
 async function permit(i: AnySelectMenuInteraction<'cached'>, { channel, isOwner, ownerId }: Ctx) {
   const ids = selectedUsers(i, ownerId);
-  if (!ids.length) return void (await i.update({ content: '❌ Aucun membre valide sélectionné.', components: [] }));
+  if (!ids.length) return updateNotice(i, '❌ Aucun membre valide sélectionné.');
   await defer(i);
   for (const id of ids) await channel.permissionOverwrites.edit(id, PERMIT_PERMS, MEMBER);
   if (isOwner) {
@@ -258,7 +277,7 @@ async function permit(i: AnySelectMenuInteraction<'cached'>, { channel, isOwner,
 
 async function reject(i: AnySelectMenuInteraction<'cached'>, { channel, isOwner, ownerId }: Ctx) {
   const ids = selectedUsers(i, ownerId).filter((id) => id !== i.user.id);
-  if (!ids.length) return void (await i.update({ content: '❌ Aucun membre valide sélectionné.', components: [] }));
+  if (!ids.length) return updateNotice(i, '❌ Aucun membre valide sélectionné.');
   await defer(i);
   for (const id of ids) {
     await channel.permissionOverwrites.edit(id, REJECT_PERMS, MEMBER);
@@ -288,11 +307,12 @@ async function showMemberSelect(i: ButtonInteraction<'cached'>, { channel, owner
     .setMinValues(1)
     .setMaxValues(action === 'kick' ? members.length : 1)
     .addOptions(members.map((m) => ({ label: m.displayName.slice(0, 100), description: m.user.username, value: m.id })));
-  await i.reply({
-    content: action === 'kick' ? '👢 Qui veux-tu expulser ? (ils pourront revenir si le salon est ouvert)' : '👑 À qui transférer la propriété ?',
-    components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
-    flags: MessageFlags.Ephemeral,
-  });
+  const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
+  await i.reply(
+    action === 'kick'
+      ? prompt('👢 Expulser des membres', 'Ils seront déconnectés, mais pourront revenir si le salon est ouvert. Pour les empêcher de revenir, utilise **Bloquer**.', row, Colors.danger)
+      : prompt('👑 Transférer la propriété', 'Le nouveau propriétaire contrôlera le salon. Tu garderas l’accès.', row, Colors.primary),
+  );
 }
 
 async function kick(i: AnySelectMenuInteraction<'cached'>, { channel }: Ctx) {

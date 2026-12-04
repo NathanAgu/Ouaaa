@@ -3,7 +3,9 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
-  EmbedBuilder,
+  ContainerBuilder,
+  SectionBuilder,
+  ThumbnailBuilder,
   time,
   TimestampStyles,
   type AnyThreadChannel,
@@ -13,13 +15,22 @@ import {
   type Guild,
   type GuildMember,
   type Message,
+  type MessageCreateOptions,
   type User,
 } from 'discord.js';
+import {
+  attachmentLinks,
+  attachmentsToComponents,
+  Colors,
+  MAX_TEXT,
+  NO_MENTIONS,
+  notice,
+  separator,
+  text,
+  V2,
+  type Tone,
+} from '../../ui.js';
 import { config, tickets } from './store.js';
-
-const COLOR_USER = 0x57f287;
-const COLOR_STAFF = 0x5865f2;
-const COLOR_SYSTEM = 0x99aab5;
 
 // ---------------------------------------------------------------------------
 // Lecture d'état
@@ -62,79 +73,103 @@ export async function findOpenTicket(guild: Guild, userId: string): Promise<AnyT
 }
 
 // ---------------------------------------------------------------------------
-// Messages
+// Mise en forme (Components V2)
 // ---------------------------------------------------------------------------
 
-function files(attachments: Collection<string, Attachment>) {
-  return attachments.map((a) => ({ attachment: a.url, name: a.name }));
+type Target = { send: (options: MessageCreateOptions) => Promise<Message> };
+
+/** Message relayé : en-tête discret, contenu, puis pièces jointes en galerie/fichiers. */
+function relayContainer(color: number, header: string, content: string): ContainerBuilder {
+  const container = new ContainerBuilder().setAccentColor(color).addTextDisplayComponents(text(`-# ${header}`));
+  if (content) container.addTextDisplayComponents(text(content.slice(0, MAX_TEXT)));
+  return container;
 }
 
-function attachmentLinks(attachments: Collection<string, Attachment>): string {
-  return attachments.map((a) => `[${a.name}](${a.url})`).join('\n');
-}
-
-/** Envoie avec les pièces jointes ré-uploadées, ou en liens si elles sont trop lourdes. */
-async function sendWithAttachments(
-  target: { send: (options: object) => Promise<Message> },
-  embed: EmbedBuilder,
-  attachments: Collection<string, Attachment>,
-): Promise<Message> {
-  if (!attachments.size) return target.send({ embeds: [embed] });
+/** Envoie un container en ré-uploadant les pièces jointes, ou en liens si elles sont trop lourdes. */
+async function sendRelay(target: Target, build: () => ContainerBuilder, attachments: Collection<string, Attachment>) {
+  if (!attachments.size) {
+    return target.send({ components: [build()], flags: V2, allowedMentions: NO_MENTIONS });
+  }
   try {
-    return await target.send({ embeds: [embed], files: files(attachments) });
+    const { files, components } = attachmentsToComponents(attachments);
+    const container = build();
+    for (const c of components) {
+      if ('addItems' in c) container.addMediaGalleryComponents(c);
+      else container.addFileComponents(c);
+    }
+    return await target.send({ components: [container], files, flags: V2, allowedMentions: NO_MENTIONS });
   } catch {
-    embed.addFields({ name: 'Pièces jointes', value: attachmentLinks(attachments).slice(0, 1024) });
-    return target.send({ embeds: [embed] });
+    const container = build().addTextDisplayComponents(attachmentLinks(attachments));
+    return target.send({ components: [container], flags: V2, allowedMentions: NO_MENTIONS });
   }
 }
 
-function systemEmbed(description: string) {
-  return new EmbedBuilder().setColor(COLOR_SYSTEM).setDescription(description);
+/** Bandeau système (accueil, fermeture, réouverture…). */
+function systemMessage(content: string, tone: Tone = 'neutral') {
+  return { components: [notice(content, tone)], flags: V2, allowedMentions: NO_MENTIONS } as const;
+}
+
+function staffHeader(guild: Guild, staff: GuildMember | User): string {
+  const team = `Équipe de ${guild.name}`;
+  return config.get().anonymous ? `🛡️ **${team}**` : `🛡️ **${staff.displayName}** · ${team}`;
 }
 
 // ---------------------------------------------------------------------------
 // Création
 // ---------------------------------------------------------------------------
 
+function ticketHeader(user: User, member: GuildMember | null, previous: number) {
+  const { pingRoleId, notePrefix } = config.get();
+  const container = new ContainerBuilder()
+    .setAccentColor(Colors.primary)
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          text(`## 📨 Nouveau ticket\n${user} · **${user.username}**\n-# ID : \`${user.id}\``),
+        )
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(user.displayAvatarURL({ size: 256 }))),
+    )
+    .addSeparatorComponents(separator())
+    .addTextDisplayComponents(
+      text(
+        [
+          `🗓️ **Compte créé** ${time(user.createdAt, TimestampStyles.RelativeTime)}`,
+          `📥 **Sur le serveur** ${member?.joinedAt ? time(member.joinedAt, TimestampStyles.RelativeTime) : '*inconnu*'}`,
+          `🗂️ **Tickets précédents** ${previous}`,
+        ].join('\n'),
+      ),
+    )
+    .addSeparatorComponents(separator())
+    .addTextDisplayComponents(
+      text(
+        '-# 💬 Tout message écrit ici est envoyé à l’utilisateur.' +
+          (notePrefix ? `\n-# 📝 Commence par \`${notePrefix}\` pour une note interne.` : ''),
+      ),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId('mm:close').setLabel('Fermer le ticket').setEmoji('🔒').setStyle(ButtonStyle.Danger),
+      ),
+    );
+
+  return {
+    // La mention du rôle est hors du container pour rester bien visible.
+    components: pingRoleId ? [text(`<@&${pingRoleId}>`), container] : [container],
+    flags: V2,
+    allowedMentions: { roles: pingRoleId ? [pingRoleId] : [] },
+  } as const;
+}
+
 async function createTicket(guild: Guild, user: User, member: GuildMember | null): Promise<AnyThreadChannel> {
   const forum = getForum(guild);
-  const { openTagId, pingRoleId } = config.get();
+  const { openTagId } = config.get();
   if (!forum || !openTagId) throw new Error('Modmail non configuré');
 
   const previous = Object.values(tickets.get()).filter((t) => t.userId === user.id).length;
-  const info = new EmbedBuilder()
-    .setColor(COLOR_SYSTEM)
-    .setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
-    .setThumbnail(user.displayAvatarURL())
-    .setDescription(`Nouveau ticket de ${user} \`${user.id}\``)
-    .addFields(
-      { name: 'Compte créé', value: time(user.createdAt, TimestampStyles.RelativeTime), inline: true },
-      {
-        name: 'Sur le serveur depuis',
-        value: member?.joinedAt ? time(member.joinedAt, TimestampStyles.RelativeTime) : '*inconnu*',
-        inline: true,
-      },
-      { name: 'Tickets précédents', value: String(previous), inline: true },
-    )
-    .setFooter({
-      text: `Tout message ici est envoyé à l'utilisateur. Préfixe « ${config.get().notePrefix} » pour une note interne.`,
-    });
-
-  const closeButton = new ButtonBuilder()
-    .setCustomId('mm:close')
-    .setLabel('Fermer le ticket')
-    .setEmoji('🔒')
-    .setStyle(ButtonStyle.Danger);
-
   const thread = await forum.threads.create({
-    name: `${user.username}`.slice(0, 100),
+    name: user.username.slice(0, 100),
     appliedTags: [openTagId],
-    message: {
-      content: pingRoleId ? `<@&${pingRoleId}>` : undefined,
-      embeds: [info],
-      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(closeButton)],
-      allowedMentions: { roles: pingRoleId ? [pingRoleId] : [] },
-    },
+    message: ticketHeader(user, member, previous),
     reason: `Ticket modmail de ${user.tag}`,
   });
 
@@ -175,38 +210,42 @@ function enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** Réponse en MP à l'utilisateur (erreurs, informations). */
+export function dmNotice(content: string, tone?: Tone) {
+  return { components: [notice(content, tone)], flags: V2, allowedMentions: NO_MENTIONS } as const;
+}
+
 /** DM d'un utilisateur → thread du ticket. */
 export function relayFromUser(guild: Guild, message: Message): Promise<void> {
   return enqueue(message.author.id, async () => {
     const forum = getForum(guild);
     if (!forum) {
-      await message.reply('❌ Le modmail n’est pas disponible pour le moment.');
+      await message.reply(dmNotice('❌ Le modmail n’est pas disponible pour le moment.'));
       return;
     }
     const member = await guild.members.fetch(message.author.id).catch(() => null);
     if (!member) {
-      await message.reply(`❌ Tu dois être membre de **${guild.name}** pour contacter l’équipe.`);
+      await message.reply(dmNotice(`❌ Tu dois être membre de **${guild.name}** pour contacter l’équipe.`));
       return;
     }
 
     const { thread, created } = await getOrCreateTicket(guild, message.author);
 
-    const embed = new EmbedBuilder()
-      .setColor(COLOR_USER)
-      .setAuthor({ name: message.author.tag, iconURL: message.author.displayAvatarURL() })
-      .setFooter({ text: `ID : ${message.author.id}` })
-      .setTimestamp(message.createdAt);
-    if (message.content) embed.setDescription(message.content.slice(0, 4096));
-
-    await sendWithAttachments(thread, embed, message.attachments);
+    const header = `👤 **${member.displayName}** · ${time(message.createdAt, TimestampStyles.ShortTime)}`;
+    await sendRelay(thread, () => relayContainer(Colors.success, header, message.content), message.attachments);
     await message.react('✅').catch(() => {});
-    if (created) await message.author.send({ embeds: [systemEmbed(config.get().greeting)] }).catch(() => {});
+
+    if (created) {
+      await message.author
+        .send(systemMessage(`## 📨 Ticket ouvert\n${config.get().greeting}`, 'primary'))
+        .catch(() => {});
+    }
   });
 }
 
 /** Message du staff dans un thread de ticket → DM de l'utilisateur. */
 export async function relayFromStaff(thread: AnyThreadChannel, message: Message<true>): Promise<void> {
-  const { notePrefix, anonymous } = config.get();
+  const { notePrefix } = config.get();
   if (notePrefix && message.content.startsWith(notePrefix)) return; // note interne
 
   if (!isOpen(thread)) {
@@ -217,44 +256,30 @@ export async function relayFromStaff(thread: AnyThreadChannel, message: Message<
   const ticket = tickets.get()[thread.id]!;
   const user = await message.client.users.fetch(ticket.userId).catch(() => null);
   if (!user) {
-    await message.reply('❌ Utilisateur introuvable.');
+    await message.reply(systemMessage('❌ Utilisateur introuvable.', 'danger'));
     return;
   }
 
-  const author = message.member ?? message.author;
-  const embed = new EmbedBuilder()
-    .setColor(COLOR_STAFF)
-    .setAuthor(
-      anonymous
-        ? { name: `Équipe de ${thread.guild.name}`, iconURL: thread.guild.iconURL() ?? undefined }
-        : { name: `${author.displayName} — Équipe de ${thread.guild.name}`, iconURL: author.displayAvatarURL() },
-    )
-    .setTimestamp(message.createdAt);
-  if (message.content) embed.setDescription(message.content.slice(0, 4096));
-
+  const header = staffHeader(thread.guild, message.member ?? message.author);
   try {
-    await sendWithAttachments(user, embed, message.attachments);
+    await sendRelay(user, () => relayContainer(Colors.primary, header, message.content), message.attachments);
     await message.react('✅').catch(() => {});
   } catch {
     await message.react('❌').catch(() => {});
-    await message.reply('❌ Impossible d’envoyer le message : l’utilisateur a probablement fermé ses MP.').catch(() => {});
+    await message
+      .reply(systemMessage('❌ Impossible d’envoyer le message : l’utilisateur a probablement fermé ses MP.', 'danger'))
+      .catch(() => {});
   }
 }
 
 /** Envoi d'un message staff hors thread (commande /modmail contacter). */
 export async function sendStaffMessage(thread: AnyThreadChannel, staff: GuildMember, user: User, content: string) {
-  const { anonymous } = config.get();
-  const embed = new EmbedBuilder()
-    .setColor(COLOR_STAFF)
-    .setAuthor(
-      anonymous
-        ? { name: `Équipe de ${thread.guild.name}`, iconURL: thread.guild.iconURL() ?? undefined }
-        : { name: `${staff.displayName} — Équipe de ${thread.guild.name}`, iconURL: staff.displayAvatarURL() },
-    )
-    .setDescription(content)
-    .setTimestamp();
-  await user.send({ embeds: [embed] });
-  await thread.send({ embeds: [embed.setFooter({ text: `Envoyé par ${staff.user.tag} via /modmail contacter` })] });
+  const header = staffHeader(thread.guild, staff);
+  await user.send({ components: [relayContainer(Colors.primary, header, content)], flags: V2, allowedMentions: NO_MENTIONS });
+  const copy = relayContainer(Colors.primary, header, content).addTextDisplayComponents(
+    text(`-# 📤 Envoyé par ${staff} via \`/modmail contacter\``),
+  );
+  await thread.send({ components: [copy], flags: V2, allowedMentions: NO_MENTIONS });
 }
 
 // ---------------------------------------------------------------------------
@@ -286,12 +311,14 @@ export async function onThreadUpdate(oldThread: AnyThreadChannel, newThread: Any
   if (!nowOpen) {
     const reason = closeReasons.get(newThread.id);
     closeReasons.delete(newThread.id);
-    const text = config.get().closeMessage + (reason ? `\n\n**Raison :** ${reason}` : '');
-    await user?.send({ embeds: [systemEmbed(text)] }).catch(() => {});
-    await newThread.send({ embeds: [systemEmbed(`🔒 Ticket fermé${reason ? ` — ${reason}` : ''}.`)] }).catch(() => {});
+    const reasonLine = reason ? `\n> **Raison :** ${reason}` : '';
+    await user?.send(systemMessage(`## 🔒 Ticket fermé\n${config.get().closeMessage}${reasonLine}`, 'danger')).catch(() => {});
+    await newThread.send(systemMessage(`🔒 **Ticket fermé**${reasonLine}`, 'danger')).catch(() => {});
     await newThread.setArchived(true).catch(() => {});
   } else {
-    await user?.send({ embeds: [systemEmbed('🔓 Ton ticket a été rouvert par l’équipe. Tu peux continuer la conversation ici.')] }).catch(() => {});
-    await newThread.send({ embeds: [systemEmbed('🔓 Ticket rouvert.')] }).catch(() => {});
+    await user
+      ?.send(systemMessage('## 🔓 Ticket rouvert\nL’équipe a rouvert ton ticket : tu peux continuer la conversation ici.', 'success'))
+      .catch(() => {});
+    await newThread.send(systemMessage('🔓 **Ticket rouvert**', 'success')).catch(() => {});
   }
 }

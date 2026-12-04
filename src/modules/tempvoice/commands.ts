@@ -1,11 +1,12 @@
 import {
   ChannelType,
-  EmbedBuilder,
+  ContainerBuilder,
   MessageFlags,
   PermissionFlagsBits as F,
   SlashCommandBuilder,
   type ChatInputCommandInteraction,
 } from 'discord.js';
+import { Colors, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, separator, text, V2 } from '../../ui.js';
 import { findOwnedChannel, getTempChannel } from './channels.js';
 import { buildPanel } from './panel.js';
 import { config } from './store.js';
@@ -66,22 +67,19 @@ export async function handleCommand(i: ChatInputCommandInteraction<'cached'>): P
     case 'config':
       return configure(i);
     case 'afficher':
-      return void (await i.reply({ embeds: [configEmbed()], flags: MessageFlags.Ephemeral }));
+      return void (await i.reply({ components: [configView()], flags: EPHEMERAL_V2, allowedMentions: NO_MENTIONS }));
     case 'desactiver':
       config.update((c) => (c.hubChannelId = null));
-      return void (await i.reply({ content: '⏸️ Salons temporaires désactivés.', flags: MessageFlags.Ephemeral }));
+      return void (await i.reply(ephemeralNotice('⏸️ Salons temporaires désactivés. Relance `/tempvoice setup` pour les réactiver.', 'warning')));
   }
 }
 
 async function vocal(i: ChatInputCommandInteraction<'cached'>) {
   const channel = getTempChannel(i.guild, i.member.voice.channelId) ?? findOwnedChannel(i.guild, i.user.id);
   if (!channel) {
-    return void (await i.reply({
-      content: '❌ Tu n’es dans aucun salon vocal temporaire.',
-      flags: MessageFlags.Ephemeral,
-    }));
+    return void (await i.reply(ephemeralNotice('❌ Tu n’es dans aucun salon vocal temporaire.')));
   }
-  await i.reply({ ...buildPanel(channel), flags: MessageFlags.Ephemeral });
+  await i.reply({ ...buildPanel(channel), flags: EPHEMERAL_V2 });
 }
 
 async function setup(i: ChatInputCommandInteraction<'cached'>) {
@@ -98,7 +96,11 @@ async function setup(i: ChatInputCommandInteraction<'cached'>) {
     c.hubChannelId = hub.id;
     c.categoryId = category?.id ?? null;
   });
-  await i.editReply({ content: `✅ Module configuré ! Rejoins ${hub} pour créer un salon.`, embeds: [configEmbed()] });
+  await i.editReply({
+    components: [notice(`✅ Module configuré ! Rejoins ${hub} pour créer un salon.`), configView()],
+    flags: V2,
+    allowedMentions: NO_MENTIONS,
+  });
 }
 
 async function configure(i: ChatInputCommandInteraction<'cached'>) {
@@ -109,7 +111,7 @@ async function configure(i: ChatInputCommandInteraction<'cached'>) {
   const remember = i.options.getBoolean('memoriser');
 
   if (bitrate !== null && bitrate !== 0 && bitrate < 8) {
-    return void (await i.reply({ content: '❌ Le bitrate minimum est 8 kbps.', flags: MessageFlags.Ephemeral }));
+    return void (await i.reply(ephemeralNotice('❌ Le bitrate minimum est 8 kbps.')));
   }
 
   config.update((c) => {
@@ -119,22 +121,43 @@ async function configure(i: ChatInputCommandInteraction<'cached'>) {
     if (panel !== null) c.sendPanel = panel;
     if (remember !== null) c.rememberSettings = remember;
   });
-  await i.reply({ content: '✅ Configuration mise à jour.', embeds: [configEmbed()], flags: MessageFlags.Ephemeral });
+  await i.reply({
+    components: [notice('✅ Configuration mise à jour.'), configView()],
+    flags: EPHEMERAL_V2,
+    allowedMentions: NO_MENTIONS,
+  });
 }
 
-function configEmbed(): EmbedBuilder {
+function configView(): ContainerBuilder {
   const c = config.get();
-  const yesNo = (v: boolean) => (v ? '✅ Oui' : '❌ Non');
-  return new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle('⚙️ Salons vocaux temporaires')
-    .addFields(
-      { name: 'Hub', value: c.hubChannelId ? `<#${c.hubChannelId}>` : '*désactivé*', inline: true },
-      { name: 'Catégorie', value: c.categoryId ? `<#${c.categoryId}>` : '*celle du hub*', inline: true },
-      { name: 'Modèle de nom', value: `\`${c.nameTemplate}\``, inline: true },
-      { name: 'Limite par défaut', value: c.defaultLimit === 0 ? 'Illimitée' : String(c.defaultLimit), inline: true },
-      { name: 'Bitrate', value: c.bitrate ? `${c.bitrate} kbps` : 'Défaut', inline: true },
-      { name: 'Panneau auto', value: yesNo(c.sendPanel), inline: true },
-      { name: 'Mémoriser les réglages', value: yesNo(c.rememberSettings), inline: true },
+  const yesNo = (v: boolean) => (v ? '✅ Activé' : '❌ Désactivé');
+  return new ContainerBuilder()
+    .setAccentColor(c.hubChannelId ? Colors.primary : Colors.neutral)
+    .addTextDisplayComponents(text('## ⚙️ Salons vocaux temporaires'))
+    .addSeparatorComponents(separator())
+    .addTextDisplayComponents(
+      text(
+        [
+          '### 📍 Emplacement',
+          `**Hub** : ${c.hubChannelId ? `<#${c.hubChannelId}>` : '*désactivé*'}`,
+          `**Catégorie** : ${c.categoryId ? `<#${c.categoryId}>` : '*celle du hub*'}`,
+        ].join('\n'),
+      ),
+      text(
+        [
+          '### 🎚️ Réglages par défaut',
+          `**Nom** : \`${c.nameTemplate}\``,
+          '-# Variables : `{user}` pseudo serveur · `{username}` nom d’utilisateur · `{count}` numéro du salon',
+          `**Limite** : ${c.defaultLimit === 0 ? 'illimitée' : `${c.defaultLimit} membres`}`,
+          `**Bitrate** : ${c.bitrate ? `${c.bitrate} kbps` : 'défaut Discord'}`,
+        ].join('\n'),
+      ),
+      text(
+        [
+          '### 🧩 Options',
+          `**Panneau auto** : ${yesNo(c.sendPanel)}`,
+          `**Mémoriser les réglages des membres** : ${yesNo(c.rememberSettings)}`,
+        ].join('\n'),
+      ),
     );
 }

@@ -1,6 +1,6 @@
 import {
   ChannelType,
-  EmbedBuilder,
+  ContainerBuilder,
   MessageFlags,
   PermissionFlagsBits as F,
   SlashCommandBuilder,
@@ -9,6 +9,7 @@ import {
   type ForumChannel,
   type GuildForumTag,
 } from 'discord.js';
+import { Colors, editNotice, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, separator, text, V2 } from '../../ui.js';
 import { config, tickets } from './store.js';
 import { closeTicket, getForum, getOrCreateTicket, isOpen, isTicket, sendStaffMessage } from './tickets.js';
 
@@ -70,7 +71,7 @@ export const commands = [
 
 export const commandNames = new Set(commands.map((c) => c.name));
 
-const ephemeral = (content: string) => ({ content, flags: MessageFlags.Ephemeral } as const);
+const ephemeral = ephemeralNotice;
 
 export async function handleCommand(i: ChatInputCommandInteraction<'cached'>): Promise<void> {
   switch (i.options.getSubcommand()) {
@@ -79,7 +80,7 @@ export async function handleCommand(i: ChatInputCommandInteraction<'cached'>): P
     case 'config':
       return configure(i);
     case 'afficher':
-      return void (await i.reply({ embeds: [configEmbed()], flags: MessageFlags.Ephemeral }));
+      return void (await i.reply(configReply()));
     case 'fermer':
       return close(i, i.options.getString('raison') ?? undefined);
     case 'contacter':
@@ -146,11 +147,16 @@ async function setup(i: ChatInputCommandInteraction<'cached'>) {
     if (role) c.pingRoleId = role.id;
   });
   await i.editReply({
-    content:
-      `✅ Modmail configuré dans ${forum}.\n` +
-      '-# Un ticket portant le tag **Ouvert** est actif : les nouveaux MP de l’utilisateur y sont ajoutés. ' +
-      'Avec le tag **Fermé** (ou sans tag Ouvert), le prochain MP ouvre un nouveau ticket.',
-    embeds: [configEmbed()],
+    components: [
+      notice(
+        `✅ Modmail configuré dans ${forum}.\n` +
+          '-# 🟢 **Ouvert** : ticket actif, les nouveaux MP de l’utilisateur y sont ajoutés.\n' +
+          '-# 🔴 **Fermé** (ou sans tag Ouvert) : le prochain MP ouvre un nouveau ticket.',
+      ),
+      configView(),
+    ],
+    flags: V2,
+    allowedMentions: NO_MENTIONS,
   });
 }
 
@@ -170,7 +176,7 @@ async function configure(i: ChatInputCommandInteraction<'cached'>) {
     if (greeting !== null) c.greeting = greeting;
     if (closeMessage !== null) c.closeMessage = closeMessage;
   });
-  await i.reply({ content: '✅ Configuration mise à jour.', embeds: [configEmbed()], flags: MessageFlags.Ephemeral });
+  await i.reply(configReply('✅ Configuration mise à jour.'));
 }
 
 async function close(i: ChatInputCommandInteraction<'cached'> | ButtonInteraction<'cached'>, reason?: string) {
@@ -193,9 +199,9 @@ async function contact(i: ChatInputCommandInteraction<'cached'>) {
   const { thread } = await getOrCreateTicket(i.guild, user);
   try {
     await sendStaffMessage(thread, i.member, user, content);
-    await i.editReply(`✅ Message envoyé. Conversation : ${thread}`);
+    await i.editReply(editNotice(`✅ Message envoyé à ${user}.\n-# Conversation : ${thread}`));
   } catch {
-    await i.editReply(`❌ Impossible d’envoyer le MP (MP probablement fermés). Ticket : ${thread}`);
+    await i.editReply(editNotice(`❌ Impossible d’envoyer le MP (MP probablement fermés).\n-# Ticket : ${thread}`));
   }
 }
 
@@ -207,19 +213,43 @@ async function block(i: ChatInputCommandInteraction<'cached'>, blocked: boolean)
   await i.reply(ephemeral(blocked ? `⛔ ${user} ne peut plus utiliser le modmail.` : `✅ ${user} peut de nouveau utiliser le modmail.`));
 }
 
-function configEmbed(): EmbedBuilder {
+function configView(): ContainerBuilder {
   const c = config.get();
-  return new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setTitle('📨 Modmail')
-    .addFields(
-      { name: 'Forum', value: c.forumChannelId ? `<#${c.forumChannelId}>` : '*non configuré*', inline: true },
-      { name: 'Rôle mentionné', value: c.pingRoleId ? `<@&${c.pingRoleId}>` : '*aucun*', inline: true },
-      { name: 'Réponses anonymes', value: c.anonymous ? '✅ Oui' : '❌ Non', inline: true },
-      { name: 'Préfixe note interne', value: c.notePrefix ? `\`${c.notePrefix}\`` : '*aucun*', inline: true },
-      { name: 'Utilisateurs bloqués', value: String(c.blocked.length), inline: true },
-      { name: 'Tickets suivis', value: String(Object.keys(tickets.get()).length), inline: true },
-      { name: 'Message d’accueil', value: c.greeting.slice(0, 1024) },
-      { name: 'Message de fermeture', value: c.closeMessage.slice(0, 1024) },
+  const quote = (s: string) => s.slice(0, 800).replace(/^/gm, '> ');
+  return new ContainerBuilder()
+    .setAccentColor(c.forumChannelId ? Colors.primary : Colors.neutral)
+    .addTextDisplayComponents(text('## 📨 Modmail'))
+    .addSeparatorComponents(separator())
+    .addTextDisplayComponents(
+      text(
+        [
+          '### 📍 Tickets',
+          `**Forum** : ${c.forumChannelId ? `<#${c.forumChannelId}>` : '*non configuré*'}`,
+          `**Tags** : ${c.openTagId ? '🟢 Ouvert' : '*?*'} · ${c.closedTagId ? '🔴 Fermé' : '*?*'}`,
+          `**Rôle mentionné** : ${c.pingRoleId ? `<@&${c.pingRoleId}>` : '*aucun*'}`,
+          `**Tickets suivis** : ${Object.keys(tickets.get()).length}`,
+        ].join('\n'),
+      ),
+      text(
+        [
+          '### 🛡️ Staff',
+          `**Réponses anonymes** : ${c.anonymous ? '✅ Activé' : '❌ Désactivé'}`,
+          `**Préfixe des notes internes** : ${c.notePrefix ? `\`${c.notePrefix}\`` : '*aucun*'}`,
+          `**Utilisateurs bloqués** : ${c.blocked.length}`,
+        ].join('\n'),
+      ),
+    )
+    .addSeparatorComponents(separator())
+    .addTextDisplayComponents(
+      text(`### 💬 Message d’accueil\n${quote(c.greeting)}`),
+      text(`### 🔒 Message de fermeture\n${quote(c.closeMessage)}`),
     );
+}
+
+function configReply(header?: string) {
+  return {
+    components: header ? [notice(header), configView()] : [configView()],
+    flags: EPHEMERAL_V2,
+    allowedMentions: NO_MENTIONS,
+  };
 }

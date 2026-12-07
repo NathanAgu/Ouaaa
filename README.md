@@ -41,13 +41,10 @@ Les commandes slash sont enregistrées automatiquement sur le serveur au démarr
 Rejoindre le hub crée un salon dont on devient propriétaire ; il est supprimé dès qu'il est vide.
 Un panneau de contrôle est posté dans le chat du salon (et accessible partout via `/vocal`) :
 
-- ✏️ **Renommer** (Discord limite à 2 renommages / 10 min)
-- 👥 **Limite** de membres
-- 🔒 **Verrouiller** / 🙈 **Masquer** (les personnes présentes gardent l'accès)
-- ✅ **Autoriser** / ⛔ **Bloquer** des membres
-- 👢 **Expulser** des membres présents
-- 👑 **Transférer** la propriété / 🙋 **Revendiquer** un salon dont le propriétaire est parti
-- 🧹 **Oublier mes réglages**
+- 🖍️ **Renommer le salon** : nom et limite de membres (Discord limite à 2 renommages / 10 min)
+- 🔒 **Verrouiller** / 👁️ **Masquer** le salon (les personnes présentes gardent l'accès)
+- 🛡️ **Gérer un membre** : on choisit une personne, puis Autoriser / Retirer l'accès, Expulser, Bloquer / Débloquer
+- 👑 **Transférer la propriété** ; si le propriétaire est parti, ce bouton permet à un membre présent de **revendiquer** le salon
 
 Si la mémorisation est activée, le nom, la limite, le verrouillage, la visibilité et les listes autorisés/bloqués d'un membre sont réappliqués à ses prochains salons.
 Les membres ayant « Gérer les salons » peuvent utiliser le panneau de n'importe quel salon.

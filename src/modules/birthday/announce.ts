@@ -1,32 +1,24 @@
-import {
-  ChannelType,
-  ContainerBuilder,
-  SectionBuilder,
-  ThumbnailBuilder,
-  type Guild,
-  type GuildMember,
-} from 'discord.js';
-import { separator, text, V2 } from '../../ui.js';
+import { ChannelType, ContainerBuilder, type Guild, type GuildMember } from 'discord.js';
+import { text, V2 } from '../../ui.js';
 import { dateKey, isToday, nowIn, upcomingAge, type LocalDate } from './dates.js';
 import { birthdays, config, state, type Birthday } from './store.js';
 
 export const BIRTHDAY_COLOR = 0xff73fa;
-const PER_MESSAGE = 8; // reste sous la limite de 40 composants par message
+const PER_MESSAGE = 8; // garde des messages lisibles quand plusieurs membres sont fêtés le même jour
 
 export function renderMessage(member: GuildMember): string {
   return config.get().message.replaceAll('{user}', `${member}`).replaceAll('{name}', member.displayName);
 }
 
-/** Annonce d'un ou plusieurs anniversaires (un container, une ligne avec avatar par personne). */
+/** Annonce d'un ou plusieurs anniversaires : un container, un message (et l'âge) par personne. */
 export function buildAnnouncement(entries: { member: GuildMember; birthday: Birthday }[], today: LocalDate) {
-  const container = new ContainerBuilder()
-    .setAccentColor(BIRTHDAY_COLOR)
+  const container = new ContainerBuilder().setAccentColor(BIRTHDAY_COLOR);
 
   for (const { member, birthday } of entries) {
     const age = config.get().showAge ? upcomingAge(birthday, today) : null;
-    container.addTextDisplayComponents(text(renderMessage(member) + (age ? `\n-# 🎈 ${age} ans aujourd’hui` : '')))
+    container.addTextDisplayComponents(text(renderMessage(member) + (age ? `\n-# 🎈 ${age} ans aujourd’hui` : '')));
   }
-  
+
   return {
     components: [container],
     flags: V2,

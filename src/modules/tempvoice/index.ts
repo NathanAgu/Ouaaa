@@ -7,6 +7,7 @@ import { schedulePanelRefresh } from './panel.js';
 import { channels } from './store.js';
 
 export { commands };
+export { configSection } from './config-section.js';
 
 export const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates];
 export const partials: Partials[] = [];

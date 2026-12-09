@@ -1,0 +1,105 @@
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChannelSelectMenuBuilder,
+  RoleSelectMenuBuilder,
+  SectionBuilder,
+  UserSelectMenuBuilder,
+  type AnySelectMenuInteraction,
+  type ButtonInteraction,
+  type ChannelType,
+  type ContainerBuilder,
+  type ModalBuilder,
+  type ModalSubmitInteraction,
+} from 'discord.js';
+import { text } from '../../ui.js';
+
+export type ConfigInteraction =
+  | ButtonInteraction<'cached'>
+  | AnySelectMenuInteraction<'cached'>
+  | ModalSubmitInteraction<'cached'>;
+
+/**
+ * Section du panneau /config, fournie par chaque module.
+ * Les composants utilisent des customId de la forme `cfg:<id>:<action>`.
+ */
+export interface ConfigSection {
+  id: string;
+  emoji: string;
+  name: string;
+  description: string;
+  /** Ligne d'état affichée sur l'accueil. */
+  summary(): string;
+  /** Vue détaillée du module, avec ses contrôles. */
+  render(): ContainerBuilder;
+  /** Actions qui ouvrent une modale (le bouton l'affiche, la soumission revient sur la même action). */
+  modals?: Record<string, () => ModalBuilder>;
+  /** Applique une action ; renvoie un message de retour à afficher au-dessus de la vue. */
+  handle(i: ConfigInteraction, action: string): Promise<string | void>;
+}
+
+export const cfgId = (section: string, action: string) => `cfg:${section}:${action}`;
+
+/** Titre + explication d'un réglage. */
+export const label = (title: string, description: string) => text(`**${title}**\n-# ${description}`);
+
+/** Interrupteur : texte à gauche, bouton vert (activé) ou gris (désactivé) à droite. */
+export function toggle(section: string, action: string, title: string, description: string, enabled: boolean) {
+  return new SectionBuilder()
+    .addTextDisplayComponents(label(title, description))
+    .setButtonAccessory(
+      new ButtonBuilder()
+        .setCustomId(cfgId(section, action))
+        .setLabel(enabled ? 'Activé' : 'Désactivé')
+        .setStyle(enabled ? ButtonStyle.Success : ButtonStyle.Secondary),
+    );
+}
+
+/** Réglage modifiable via une modale : texte à gauche, bouton « Modifier » à droite. */
+export function editable(section: string, action: string, title: string, description: string) {
+  return new SectionBuilder()
+    .addTextDisplayComponents(label(title, description))
+    .setButtonAccessory(
+      new ButtonBuilder().setCustomId(cfgId(section, action)).setLabel('Modifier').setEmoji('🖍️').setStyle(ButtonStyle.Secondary),
+    );
+}
+
+/** Sélecteur de salon (vider la sélection remet la valeur à null). */
+export function channelSelect(section: string, action: string, types: ChannelType[], current: string | null, placeholder: string) {
+  const menu = new ChannelSelectMenuBuilder()
+    .setCustomId(cfgId(section, action))
+    .setChannelTypes(...types)
+    .setPlaceholder(placeholder)
+    .setMinValues(0)
+    .setMaxValues(1);
+  if (current) menu.setDefaultChannels(current);
+  return new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(menu);
+}
+
+export function roleSelect(section: string, action: string, current: string | null, placeholder: string) {
+  const menu = new RoleSelectMenuBuilder()
+    .setCustomId(cfgId(section, action))
+    .setPlaceholder(placeholder)
+    .setMinValues(0)
+    .setMaxValues(1);
+  if (current) menu.setDefaultRoles(current);
+  return new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(menu);
+}
+
+export function userSelect(section: string, action: string, current: string[], placeholder: string) {
+  const menu = new UserSelectMenuBuilder()
+    .setCustomId(cfgId(section, action))
+    .setPlaceholder(placeholder)
+    .setMinValues(0)
+    .setMaxValues(25);
+  if (current.length) menu.setDefaultUsers(...current.slice(0, 25));
+  return new ActionRowBuilder<UserSelectMenuBuilder>().addComponents(menu);
+}
+
+/** Valeurs d'un menu de sélection (vide si l'interaction n'en est pas un). */
+export const selected = (i: ConfigInteraction): string[] => (i.isAnySelectMenu() ? i.values : []);
+
+/** Valeur d'un champ de modale (chaîne vide si absent). */
+export const field = (i: ConfigInteraction, id: string): string =>
+  i.isModalSubmit() ? i.fields.getTextInputValue(id).trim() : '';

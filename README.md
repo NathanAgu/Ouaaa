@@ -26,6 +26,16 @@ npm run build && npm start
 
 Les commandes slash sont enregistrées automatiquement sur le serveur au démarrage.
 
+## Panneau de configuration — `/config`
+
+`/config` (permission « Gérer le serveur ») ouvre un panneau, visible par toi seul, qui regroupe la configuration de **tous les modules** :
+
+- l'accueil liste chaque module avec son état et un bouton **Configurer** ;
+- chaque module se règle directement depuis le panneau : sélecteurs de salon et de rôle (vider la sélection désactive), interrupteurs verts/gris, et boutons **Modifier** qui ouvrent un formulaire pour les textes ;
+- les boutons ➕ créent automatiquement le hub vocal ou le forum modmail s'ils n'existent pas encore.
+
+Les commandes `/tempvoice`, `/modmail` et `/anniversaire-admin` restent disponibles pour les mêmes réglages.
+
 ## Utilisation
 
 ### Admin — `/tempvoice` (permission « Gérer le serveur »)
@@ -103,6 +113,10 @@ src/
   index.ts              # client, enregistrement des commandes, chargement des modules
   env.ts                # variables d'environnement (.env)
   storage.ts            # stockage JSON persistant (dossier data/)
+  ui.ts                 # briques d'affichage Components V2 communes
+  modules/config/
+    section.ts          # contrat d'une section du panneau + contrôles réutilisables
+    index.ts            # commande /config, accueil et navigation
   modules/tempvoice/
     store.ts            # config du module, salons actifs, préférences membres
     channels.ts         # création/suppression, permissions, événements vocaux
@@ -124,4 +138,5 @@ src/
 ```
 
 Les données sont stockées dans `data/` (config, salons actifs pour survivre à un redémarrage, préférences des membres).
-Pour ajouter un module : créer `src/modules/<nom>/index.ts` exportant `commands`, `intents`, `partials` et `setup(client)`, puis l'ajouter au tableau `modules` dans `src/index.ts`.
+Pour ajouter un module : créer `src/modules/<nom>/index.ts` exportant `commands`, `intents`, `partials` et `setup(client)`, puis l'ajouter au tableau `features` dans `src/index.ts`.
+Pour qu'il apparaisse dans `/config`, exporter aussi un `configSection` (voir `src/modules/config/section.ts` et les fichiers `config-section.ts` des modules existants).

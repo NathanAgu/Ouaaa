@@ -5,6 +5,7 @@ import {
   PermissionFlagsBits as F,
   SlashCommandBuilder,
   type ChatInputCommandInteraction,
+  type Guild,
 } from 'discord.js';
 import { Colors, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, separator, text, V2 } from '../../ui.js';
 import { findOwnedChannel, getTempChannel } from './channels.js';
@@ -82,14 +83,22 @@ async function vocal(i: ChatInputCommandInteraction<'cached'>) {
   await i.reply({ ...buildPanel(channel), flags: EPHEMERAL_V2 });
 }
 
+export function createCategory(guild: Guild) {
+  return guild.channels.create({ name: 'Salons temporaires', type: ChannelType.GuildCategory });
+}
+
+export function createHub(guild: Guild, parentId: string) {
+  return guild.channels.create({ name: '➕ Créer un salon', type: ChannelType.GuildVoice, parent: parentId });
+}
+
 async function setup(i: ChatInputCommandInteraction<'cached'>) {
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   let hub = i.options.getChannel('hub', false, [ChannelType.GuildVoice]);
   let category = i.options.getChannel('categorie', false, [ChannelType.GuildCategory]);
 
   if (!hub) {
-    category ??= await i.guild.channels.create({ name: 'Salons temporaires', type: ChannelType.GuildCategory });
-    hub = await i.guild.channels.create({ name: '➕ Créer un salon', type: ChannelType.GuildVoice, parent: category.id });
+    category ??= await createCategory(i.guild);
+    hub = await createHub(i.guild, category.id);
   }
 
   config.update((c) => {

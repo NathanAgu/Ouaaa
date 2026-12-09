@@ -1,6 +1,7 @@
 import { Client, Events, type ApplicationCommandDataResolvable, type GatewayIntentBits, type Partials } from 'discord.js';
 import { env } from './env.js';
 import * as birthday from './modules/birthday/index.js';
+import { createConfigModule, type ConfigSection } from './modules/config/index.js';
 import * as modmail from './modules/modmail/index.js';
 import * as tempVoice from './modules/tempvoice/index.js';
 
@@ -8,10 +9,13 @@ interface BotModule {
   commands: { toJSON(): ApplicationCommandDataResolvable }[];
   intents: GatewayIntentBits[];
   partials: Partials[];
+  /** Section du panneau /config (facultative). */
+  configSection?: ConfigSection;
   setup(client: Client): void;
 }
 
-const modules: BotModule[] = [tempVoice, modmail, birthday];
+const features: BotModule[] = [tempVoice, modmail, birthday];
+const modules: BotModule[] = [...features, createConfigModule(features.flatMap((m) => m.configSection ?? []))];
 
 const client = new Client({
   intents: [...new Set(modules.flatMap((m) => m.intents))],

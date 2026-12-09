@@ -5,6 +5,7 @@ import { tick } from './announce.js';
 import { commandNames, commands, handleCommand } from './commands.js';
 
 export { commands };
+export { configSection } from './config-section.js';
 
 export const intents = [GatewayIntentBits.Guilds];
 export const partials: Partials[] = [];

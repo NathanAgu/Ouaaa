@@ -7,6 +7,7 @@ import {
   type ButtonInteraction,
   type ChatInputCommandInteraction,
   type ForumChannel,
+  type Guild,
   type GuildForumTag,
 } from 'discord.js';
 import { Colors, editNotice, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, separator, text, V2 } from '../../ui.js';
@@ -125,27 +126,37 @@ async function ensureTags(forum: ForumChannel): Promise<{ open: GuildForumTag; c
   return { open: open!, closed: closed! };
 }
 
-async function setup(i: ChatInputCommandInteraction<'cached'>) {
-  await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const forum =
-    i.options.getChannel('forum', false, [ChannelType.GuildForum]) ??
-    (await i.guild.channels.create({
-      name: 'modmail',
-      type: ChannelType.GuildForum,
-      permissionOverwrites: [
-        { id: i.guild.roles.everyone.id, deny: [F.ViewChannel] },
-        { id: i.client.user.id, allow: [F.ViewChannel, F.SendMessages, F.SendMessagesInThreads, F.ManageThreads, F.EmbedLinks, F.AttachFiles] },
-      ],
-    }));
+/** Crée un forum privé (visible du staff via ses permissions) pour les tickets. */
+export function createForum(guild: Guild) {
+  return guild.channels.create({
+    name: 'modmail',
+    type: ChannelType.GuildForum,
+    permissionOverwrites: [
+      { id: guild.roles.everyone.id, deny: [F.ViewChannel] },
+      {
+        id: guild.client.user.id,
+        allow: [F.ViewChannel, F.SendMessages, F.SendMessagesInThreads, F.ManageThreads, F.EmbedLinks, F.AttachFiles],
+      },
+    ],
+  });
+}
 
+/** Utilise ce forum pour les tickets, en créant les tags Ouvert / Fermé si besoin. */
+export async function useForum(forum: ForumChannel): Promise<void> {
   const { open, closed } = await ensureTags(forum);
-  const role = i.options.getRole('role');
   config.update((c) => {
     c.forumChannelId = forum.id;
     c.openTagId = open.id;
     c.closedTagId = closed.id;
-    if (role) c.pingRoleId = role.id;
   });
+}
+
+async function setup(i: ChatInputCommandInteraction<'cached'>) {
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const forum = i.options.getChannel('forum', false, [ChannelType.GuildForum]) ?? (await createForum(i.guild));
+  await useForum(forum);
+  const role = i.options.getRole('role');
+  if (role) config.update((c) => (c.pingRoleId = role.id));
   await i.editReply({
     components: [
       notice(

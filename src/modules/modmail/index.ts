@@ -6,6 +6,7 @@ import { config, tickets } from './store.js';
 import { dmNotice, isTicket, onThreadUpdate, relayFromStaff, relayFromUser } from './tickets.js';
 
 export { commands };
+export { configSection } from './config-section.js';
 
 export const intents = [
   GatewayIntentBits.Guilds,

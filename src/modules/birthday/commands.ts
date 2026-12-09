@@ -1,5 +1,4 @@
 import {
-  ChannelType,
   ContainerBuilder,
   PermissionFlagsBits as F,
   SlashCommandBuilder,
@@ -7,9 +6,9 @@ import {
   type Guild,
   type SlashCommandSubcommandBuilder,
 } from 'discord.js';
-import { Colors, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, separator, text, V2 } from '../../ui.js';
+import { EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, separator, text, V2 } from '../../ui.js';
 import { BIRTHDAY_COLOR, buildAnnouncement } from './announce.js';
-import { daysUntil, formatDate, formatDelay, isValidDate, isValidTimezone, MONTHS, nowIn, upcomingAge } from './dates.js';
+import { daysUntil, formatDate, formatDelay, isValidDate, MONTHS, nowIn, upcomingAge } from './dates.js';
 import { birthdays, config, type Birthday } from './store.js';
 
 const MONTH_CHOICES = MONTHS.map((name, i) => ({ name: name[0]!.toUpperCase() + name.slice(1), value: i + 1 }));
@@ -45,36 +44,9 @@ export const commands = [
 
   new SlashCommandBuilder()
     .setName('anniversaire-admin')
-    .setDescription('Configuration des anniversaires')
+    .setDescription('Gestion des anniversaires des membres')
     .setDefaultMemberPermissions(F.ManageGuild)
-    .addSubcommand((s) =>
-      s
-        .setName('setup')
-        .setDescription('Active les annonces d’anniversaire')
-        .addChannelOption((o) =>
-          o
-            .setName('salon')
-            .setDescription('Salon des annonces')
-            .setRequired(true)
-            .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement),
-        )
-        .addRoleOption((o) => o.setName('role').setDescription('Rôle donné pendant 24 h le jour de l’anniversaire')),
-    )
-    .addSubcommand((s) =>
-      s
-        .setName('config')
-        .setDescription('Modifie les réglages')
-        .addIntegerOption((o) => o.setName('heure').setDescription('Heure de l’annonce (0-23)').setMinValue(0).setMaxValue(23))
-        .addStringOption((o) => o.setName('fuseau').setDescription('Fuseau horaire IANA, ex : Europe/Paris'))
-        .addStringOption((o) =>
-          o.setName('message').setDescription('Message. Variables : {user} (mention), {name} (pseudo)').setMaxLength(500),
-        )
-        .addBooleanOption((o) => o.setName('afficher_age').setDescription('Afficher l’âge quand l’année est connue'))
-        .addRoleOption((o) => o.setName('role').setDescription('Rôle donné pendant 24 h le jour de l’anniversaire'))
-        .addBooleanOption((o) => o.setName('sans_role').setDescription('Ne plus donner de rôle')),
-    )
-    .addSubcommand((s) => s.setName('afficher').setDescription('Affiche la configuration'))
-    .addSubcommand((s) => s.setName('desactiver').setDescription('Désactive les annonces'))
+    // La configuration du module se fait via /config (voir config-section.ts).
     .addSubcommand((s) =>
       dateOptions(
         s
@@ -111,15 +83,6 @@ export async function handleCommand(i: ChatInputCommandInteraction<'cached'>): P
   }
 
   switch (sub) {
-    case 'setup':
-      return setup(i);
-    case 'config':
-      return configure(i);
-    case 'afficher':
-      return void (await i.reply(configReply()));
-    case 'desactiver':
-      config.update((c) => (c.channelId = null));
-      return void (await i.reply(ephemeralNotice('⏸️ Annonces d’anniversaire désactivées.', 'warning')));
     case 'definir':
       return setBirthday(i, i.options.getUser('membre', true).id, false);
     case 'supprimer':
@@ -234,78 +197,9 @@ async function upcoming(i: ChatInputCommandInteraction<'cached'>) {
 // Administration
 // ---------------------------------------------------------------------------
 
-async function setup(i: ChatInputCommandInteraction<'cached'>) {
-  const channel = i.options.getChannel('salon', true, [ChannelType.GuildText, ChannelType.GuildAnnouncement]);
-  const role = i.options.getRole('role');
-  config.update((c) => {
-    c.channelId = channel.id;
-    if (role) c.roleId = role.id;
-  });
-  await i.reply(configReply(`✅ Les anniversaires seront annoncés dans ${channel}.`));
-}
-
-async function configure(i: ChatInputCommandInteraction<'cached'>) {
-  const hour = i.options.getInteger('heure');
-  const timezone = i.options.getString('fuseau')?.trim();
-  const message = i.options.getString('message');
-  const showAge = i.options.getBoolean('afficher_age');
-  const role = i.options.getRole('role');
-  const noRole = i.options.getBoolean('sans_role');
-
-  if (timezone && !isValidTimezone(timezone)) {
-    return void (await i.reply(
-      ephemeralNotice(`❌ Fuseau horaire inconnu : \`${timezone}\`\n-# Exemples : \`Europe/Paris\`, \`America/Montreal\`, \`UTC\``),
-    ));
-  }
-  if (role && role.managed) {
-    return void (await i.reply(ephemeralNotice('❌ Ce rôle est géré par une intégration et ne peut pas être attribué.')));
-  }
-
-  config.update((c) => {
-    if (hour !== null) c.hour = hour;
-    if (timezone) c.timezone = timezone;
-    if (message !== null) c.message = message;
-    if (showAge !== null) c.showAge = showAge;
-    if (role) c.roleId = role.id;
-    if (noRole) c.roleId = null;
-  });
-  await i.reply(configReply('✅ Configuration mise à jour.'));
-}
-
 async function test(i: ChatInputCommandInteraction<'cached'>) {
   const today = nowIn(config.get().timezone);
   const birthday = birthdays.get()[i.user.id] ?? { day: today.day, month: today.month };
   const preview = buildAnnouncement([{ member: i.member, birthday }], today);
   await i.reply({ ...preview, flags: EPHEMERAL_V2, allowedMentions: NO_MENTIONS });
-}
-
-function configView(): ContainerBuilder {
-  const c = config.get();
-  const now = nowIn(c.timezone);
-  return new ContainerBuilder()
-    .setAccentColor(c.channelId ? BIRTHDAY_COLOR : Colors.neutral)
-    .addTextDisplayComponents(text('## 🎂 Anniversaires'))
-    .addSeparatorComponents(separator())
-    .addTextDisplayComponents(
-      text(
-        [
-          '### 📣 Annonces',
-          `**Salon** : ${c.channelId ? `<#${c.channelId}>` : '*désactivé*'}`,
-          `**Heure** : ${String(c.hour).padStart(2, '0')}h00 (${c.timezone})`,
-          `-# Il est actuellement ${String(now.hour).padStart(2, '0')}h dans ce fuseau.`,
-          `**Rôle du jour** : ${c.roleId ? `<@&${c.roleId}>` : '*aucun*'}`,
-          `**Afficher l’âge** : ${c.showAge ? '✅ Activé' : '❌ Désactivé'}`,
-          `**Anniversaires enregistrés** : ${Object.keys(birthdays.get()).length}`,
-        ].join('\n'),
-      ),
-      text(`### 💬 Message\n> ${c.message}\n-# Variables : \`{user}\` mention · \`{name}\` pseudo`),
-    );
-}
-
-function configReply(header?: string) {
-  return {
-    components: header ? [notice(header), configView()] : [configView()],
-    flags: EPHEMERAL_V2,
-    allowedMentions: NO_MENTIONS,
-  };
 }

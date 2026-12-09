@@ -1,6 +1,5 @@
 import {
   ChannelType,
-  ContainerBuilder,
   MessageFlags,
   PermissionFlagsBits as F,
   SlashCommandBuilder,
@@ -10,8 +9,8 @@ import {
   type Guild,
   type GuildForumTag,
 } from 'discord.js';
-import { Colors, editNotice, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, separator, text, V2 } from '../../ui.js';
-import { config, tickets } from './store.js';
+import { editNotice, ephemeralNotice } from '../../ui.js';
+import { config } from './store.js';
 import { closeTicket, getForum, getOrCreateTicket, isOpen, isTicket, sendStaffMessage } from './tickets.js';
 
 export const commands = [
@@ -19,30 +18,7 @@ export const commands = [
     .setName('modmail')
     .setDescription('Gestion du modmail')
     .setDefaultMemberPermissions(F.ManageThreads)
-    .addSubcommand((s) =>
-      s
-        .setName('setup')
-        .setDescription('Définit le forum des tickets et crée les tags Ouvert / Fermé si besoin')
-        .addChannelOption((o) =>
-          o
-            .setName('forum')
-            .setDescription('Salon forum où créer les tickets (créé si non fourni)')
-            .addChannelTypes(ChannelType.GuildForum),
-        )
-        .addRoleOption((o) => o.setName('role').setDescription('Rôle à mentionner à chaque nouveau ticket')),
-    )
-    .addSubcommand((s) =>
-      s
-        .setName('config')
-        .setDescription('Modifie les réglages du modmail')
-        .addBooleanOption((o) => o.setName('anonyme').setDescription('Signer les réponses « Équipe de … » au lieu du pseudo'))
-        .addRoleOption((o) => o.setName('role').setDescription('Rôle à mentionner à chaque nouveau ticket'))
-        .addBooleanOption((o) => o.setName('sans_role').setDescription('Ne plus mentionner de rôle'))
-        .addStringOption((o) => o.setName('prefixe_note').setDescription('Préfixe des notes internes (non transmises)').setMaxLength(10))
-        .addStringOption((o) => o.setName('message_accueil').setDescription('Message envoyé à l’ouverture d’un ticket').setMaxLength(1000))
-        .addStringOption((o) => o.setName('message_fermeture').setDescription('Message envoyé à la fermeture').setMaxLength(1000)),
-    )
-    .addSubcommand((s) => s.setName('afficher').setDescription('Affiche la configuration actuelle'))
+    // La configuration du module se fait via /config (voir config-section.ts).
     .addSubcommand((s) =>
       s
         .setName('fermer')
@@ -76,12 +52,6 @@ const ephemeral = ephemeralNotice;
 
 export async function handleCommand(i: ChatInputCommandInteraction<'cached'>): Promise<void> {
   switch (i.options.getSubcommand()) {
-    case 'setup':
-      return setup(i);
-    case 'config':
-      return configure(i);
-    case 'afficher':
-      return void (await i.reply(configReply()));
     case 'fermer':
       return close(i, i.options.getString('raison') ?? undefined);
     case 'contacter':
@@ -151,45 +121,6 @@ export async function useForum(forum: ForumChannel): Promise<void> {
   });
 }
 
-async function setup(i: ChatInputCommandInteraction<'cached'>) {
-  await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const forum = i.options.getChannel('forum', false, [ChannelType.GuildForum]) ?? (await createForum(i.guild));
-  await useForum(forum);
-  const role = i.options.getRole('role');
-  if (role) config.update((c) => (c.pingRoleId = role.id));
-  await i.editReply({
-    components: [
-      notice(
-        `✅ Modmail configuré dans ${forum}.\n` +
-          '-# 🟢 **Ouvert** : ticket actif, les nouveaux MP de l’utilisateur y sont ajoutés.\n' +
-          '-# 🔴 **Fermé** (ou sans tag Ouvert) : le prochain MP ouvre un nouveau ticket.',
-      ),
-      configView(),
-    ],
-    flags: V2,
-    allowedMentions: NO_MENTIONS,
-  });
-}
-
-async function configure(i: ChatInputCommandInteraction<'cached'>) {
-  const anonymous = i.options.getBoolean('anonyme');
-  const role = i.options.getRole('role');
-  const noRole = i.options.getBoolean('sans_role');
-  const prefix = i.options.getString('prefixe_note');
-  const greeting = i.options.getString('message_accueil');
-  const closeMessage = i.options.getString('message_fermeture');
-
-  config.update((c) => {
-    if (anonymous !== null) c.anonymous = anonymous;
-    if (role) c.pingRoleId = role.id;
-    if (noRole) c.pingRoleId = null;
-    if (prefix !== null) c.notePrefix = prefix;
-    if (greeting !== null) c.greeting = greeting;
-    if (closeMessage !== null) c.closeMessage = closeMessage;
-  });
-  await i.reply(configReply('✅ Configuration mise à jour.'));
-}
-
 async function close(i: ChatInputCommandInteraction<'cached'> | ButtonInteraction<'cached'>, reason?: string) {
   const thread = i.channel;
   if (!thread?.isThread() || !isTicket(thread)) {
@@ -204,7 +135,7 @@ async function contact(i: ChatInputCommandInteraction<'cached'>) {
   const user = i.options.getUser('membre', true);
   const content = i.options.getString('message', true);
   if (user.bot) return void (await i.reply(ephemeral('❌ Impossible de contacter un bot.')));
-  if (!getForum(i.guild)) return void (await i.reply(ephemeral('❌ Le modmail n’est pas configuré (`/modmail setup`).')));
+  if (!getForum(i.guild)) return void (await i.reply(ephemeral('❌ Le modmail n’est pas configuré (`/config`).')));
 
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   const { thread } = await getOrCreateTicket(i.guild, user);
@@ -222,45 +153,4 @@ async function block(i: ChatInputCommandInteraction<'cached'>, blocked: boolean)
     c.blocked = blocked ? [...new Set([...c.blocked, user.id])] : c.blocked.filter((id) => id !== user.id);
   });
   await i.reply(ephemeral(blocked ? `⛔ ${user} ne peut plus utiliser le modmail.` : `✅ ${user} peut de nouveau utiliser le modmail.`));
-}
-
-function configView(): ContainerBuilder {
-  const c = config.get();
-  const quote = (s: string) => s.slice(0, 800).replace(/^/gm, '> ');
-  return new ContainerBuilder()
-    .setAccentColor(c.forumChannelId ? Colors.primary : Colors.neutral)
-    .addTextDisplayComponents(text('## 📨 Modmail'))
-    .addSeparatorComponents(separator())
-    .addTextDisplayComponents(
-      text(
-        [
-          '### 📍 Tickets',
-          `**Forum** : ${c.forumChannelId ? `<#${c.forumChannelId}>` : '*non configuré*'}`,
-          `**Tags** : ${c.openTagId ? '🟢 Ouvert' : '*?*'} · ${c.closedTagId ? '🔴 Fermé' : '*?*'}`,
-          `**Rôle mentionné** : ${c.pingRoleId ? `<@&${c.pingRoleId}>` : '*aucun*'}`,
-          `**Tickets suivis** : ${Object.keys(tickets.get()).length}`,
-        ].join('\n'),
-      ),
-      text(
-        [
-          '### 🛡️ Staff',
-          `**Réponses anonymes** : ${c.anonymous ? '✅ Activé' : '❌ Désactivé'}`,
-          `**Préfixe des notes internes** : ${c.notePrefix ? `\`${c.notePrefix}\`` : '*aucun*'}`,
-          `**Utilisateurs bloqués** : ${c.blocked.length}`,
-        ].join('\n'),
-      ),
-    )
-    .addSeparatorComponents(separator())
-    .addTextDisplayComponents(
-      text(`### 💬 Message d’accueil\n${quote(c.greeting)}`),
-      text(`### 🔒 Message de fermeture\n${quote(c.closeMessage)}`),
-    );
-}
-
-function configReply(header?: string) {
-  return {
-    components: header ? [notice(header), configView()] : [configView()],
-    flags: EPHEMERAL_V2,
-    allowedMentions: NO_MENTIONS,
-  };
 }

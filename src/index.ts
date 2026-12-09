@@ -1,5 +1,6 @@
 import { Client, Events, type ApplicationCommandDataResolvable, type GatewayIntentBits, type Partials } from 'discord.js';
 import { env } from './env.js';
+import * as birthday from './modules/birthday/index.js';
 import * as modmail from './modules/modmail/index.js';
 import * as tempVoice from './modules/tempvoice/index.js';
 
@@ -10,7 +11,7 @@ interface BotModule {
   setup(client: Client): void;
 }
 
-const modules: BotModule[] = [tempVoice, modmail];
+const modules: BotModule[] = [tempVoice, modmail, birthday];
 
 const client = new Client({
   intents: [...new Set(modules.flatMap((m) => m.intents))],

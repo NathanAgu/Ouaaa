@@ -3,7 +3,8 @@
 Bot Discord (TypeScript / discord.js v14) pour **un seul serveur**, avec :
 
 - des **salons vocaux temporaires** personnalisables ;
-- un **modmail** dont chaque ticket est un post dans un salon forum.
+- un **modmail** dont chaque ticket est un post dans un salon forum ;
+- des **anniversaires** annoncés automatiquement, avec un rôle du jour.
 
 ## Installation
 
@@ -71,6 +72,30 @@ Le staff peut donc fermer ou rouvrir un ticket simplement en changeant son tag d
 
 Dans un ticket, tout message du staff est envoyé à l'utilisateur (✅ = délivré, ❌ = MP fermés, 🔒 = ticket fermé), **sauf** ceux qui commencent par le préfixe de note interne (`//` par défaut).
 
+## Anniversaires
+
+Chaque membre enregistre sa date ; le bot l'annonce chaque année à l'heure choisie, et peut donner un rôle pendant 24 h.
+
+| Commande | Effet |
+| --- | --- |
+| `/anniversaire definir <jour> <mois> [annee]` | Enregistre sa date (l'année, facultative, sert à afficher l'âge). |
+| `/anniversaire supprimer` | Supprime sa date. |
+| `/anniversaire voir [membre]` | Affiche la date d'un membre (l'année n'est visible que par son propriétaire). |
+| `/anniversaire prochains` | Les 15 prochains anniversaires. |
+
+| Commande admin (permission « Gérer le serveur ») | Effet |
+| --- | --- |
+| `/anniversaire-admin setup <salon> [role]` | Active les annonces dans ce salon. |
+| `/anniversaire-admin config [heure] [fuseau] [message] [afficher_age] [role] [sans_role]` | Réglages (par défaut 9h, `Europe/Paris`). `message` accepte `{user}` et `{name}`. |
+| `/anniversaire-admin afficher` / `desactiver` | Affiche la configuration / coupe les annonces. |
+| `/anniversaire-admin definir <membre> …` / `supprimer <membre>` | Gère la date d'un membre. |
+| `/anniversaire-admin tester` | Aperçu de l'annonce, visible par toi seul. |
+
+- Les 29 février sont fêtés le 28 les années non bissextiles.
+- Si le bot était éteint à l'heure prévue, l'annonce est faite à son redémarrage (le même jour).
+- Une seule annonce par membre et par an : changer sa date ne permet pas d'en obtenir une deuxième.
+- Le rôle d'anniversaire doit être placé **sous** le rôle du bot dans la liste des rôles.
+
 ## Structure
 
 ```
@@ -89,6 +114,12 @@ src/
     store.ts            # config du module, association thread → utilisateur
     tickets.ts          # recherche du ticket actif (via les tags), création, relais, fermeture
     commands.ts         # /modmail
+    index.ts            # branchement des événements
+  modules/birthday/
+    store.ts            # config, dates des membres, état du jour (rôle, dernière annonce)
+    dates.ts            # calculs de dates et de fuseau horaire
+    announce.ts         # vérification chaque minute, annonce et rôle du jour
+    commands.ts         # /anniversaire et /anniversaire-admin
     index.ts            # branchement des événements
 ```
 

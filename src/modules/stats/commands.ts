@@ -1,7 +1,13 @@
-import { ChannelType, SlashCommandBuilder, type ButtonInteraction, type ChatInputCommandInteraction } from 'discord.js';
+import {
+  ChannelType,
+  SlashCommandBuilder,
+  type ButtonInteraction,
+  type ChatInputCommandInteraction,
+  type StringSelectMenuInteraction,
+} from 'discord.js';
 import { ephemeral, error, info, v2 } from '../../ui.js';
 import { channelKey, syncVoice } from './tracker.js';
-import { buildStats, canView, initialState, parseState } from './view.js';
+import { buildStats, canView, initialState, parseState, type ViewState } from './view.js';
 
 export const commands = [
   new SlashCommandBuilder()
@@ -60,8 +66,10 @@ export async function handleCommand(i: ChatInputCommandInteraction<'cached'>): P
   }
 }
 
-export async function handleButton(i: ButtonInteraction<'cached'>): Promise<void> {
+/** Boutons (période, page) et sélecteur (statistique affichée). */
+export async function handleComponent(i: ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>): Promise<void> {
   const state = parseState(i.customId);
+  if (i.isStringSelectMenu()) state.metric = i.values[0] as ViewState['metric'];
   if (state.scope === 'channel' && !canView(i.guild, state.target, i.member)) {
     return void (await i.reply(ephemeral(error(NO_ACCESS))));
   }

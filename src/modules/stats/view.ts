@@ -4,6 +4,7 @@ import {
   ButtonStyle,
   ContainerBuilder,
   PermissionFlagsBits as F,
+  StringSelectMenuBuilder,
   time,
   TimestampStyles,
   type Guild,
@@ -12,7 +13,7 @@ import {
 } from 'discord.js';
 import { formatDuration, formatNumber } from '../../format.js';
 import { avatarHeader, emptyState, paginate, pagination, panel, separator, text } from '../../ui.js';
-import { config, rows, since, type Counts, type Metric } from './store.js';
+import { config, rows, since, type Counts, type Metric, type Period } from './store.js';
 import { TEMP_CHANNELS } from './tracker.js';
 
 const PAGE_SIZE = 10;
@@ -25,11 +26,11 @@ const METRICS: Record<Metric, { emoji: string; name: string; format: (n: number)
 };
 const METRIC_IDS = Object.keys(METRICS) as Metric[];
 
-/** Périodes proposées, en jours (0 = depuis le début). */
-const PERIODS = [
-  { days: 7, label: '7 jours' },
-  { days: 30, label: '30 jours' },
-  { days: 0, label: 'Depuis le début' },
+const PERIODS: { id: Period; label: string }[] = [
+  { id: '7', label: '7 jours' },
+  { id: '30', label: '30 jours' },
+  { id: 'year', label: 'Cette année' },
+  { id: 'all', label: 'Depuis le début' },
 ];
 
 export interface ViewState {
@@ -38,7 +39,7 @@ export interface ViewState {
   target: string;
   /** 'all' = vue d'ensemble. */
   metric: Metric | 'all';
-  period: number;
+  period: Period;
   page: number;
 }
 
@@ -46,16 +47,16 @@ export const initialState = (scope: ViewState['scope'], target = '-'): ViewState
   scope,
   target,
   metric: 'all',
-  period: 30,
+  period: '30',
   page: 1,
 });
 
-/** `tag` distingue deux boutons de la même vue qui mèneraient au même état (Discord exige des IDs uniques). */
+/** `tag` distingue deux composants de la même vue qui mèneraient au même état (Discord exige des IDs uniques). */
 const stateId = (s: ViewState, tag: string) => ['st', s.scope, s.target, s.metric, s.period, s.page, tag].join(':');
 
 export function parseState(customId: string): ViewState {
   const [, scope, target, metric, period, page] = customId.split(':');
-  return { scope, target, metric, period: Number(period), page: Number(page) } as ViewState;
+  return { scope, target, metric, period, page: Number(page) } as ViewState;
 }
 
 export function canView(guild: Guild, key: string, viewer: GuildMember): boolean {
@@ -126,22 +127,23 @@ export function buildStats(guild: Guild, viewer: GuildMember, state: ViewState, 
     if (pages > 1) container.addActionRowComponents(pagination((target) => stateId({ ...state, page: target }, 'page'), page, pages));
   }
 
-  const button = (next: Partial<ViewState>, tag: string, active: boolean) =>
+  const metricSelect = new StringSelectMenuBuilder()
+    .setCustomId(stateId({ ...state, page: 1 }, 'metric'))
+    .addOptions(
+      { label: 'Résumé', value: 'all', emoji: '📊', default: metric === 'all' },
+      ...METRIC_IDS.map((m) => ({ label: METRICS[m].name, value: m, emoji: METRICS[m].emoji, default: metric === m })),
+    );
+  const periodButtons = PERIODS.map((p) =>
     new ButtonBuilder()
-      .setCustomId(stateId({ ...state, page: 1, ...next }, tag))
-      .setStyle(active ? ButtonStyle.Success : ButtonStyle.Secondary);
+      .setCustomId(stateId({ ...state, period: p.id, page: 1 }, 'period'))
+      .setLabel(p.label)
+      .setStyle(state.period === p.id ? ButtonStyle.Success : ButtonStyle.Secondary),
+  );
 
   return container
     .addSeparatorComponents(separator())
-    .addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        button({ metric: 'all' }, 'metric', metric === 'all').setLabel('Résumé'),
-        ...METRIC_IDS.map((m) => button({ metric: m }, 'metric', metric === m).setLabel(METRICS[m].name).setEmoji(METRICS[m].emoji)),
-      ),
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        PERIODS.map((p) => button({ period: p.days }, 'period', state.period === p.days).setLabel(p.label)),
-      ),
-    )
+    .addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(metricSelect))
+    .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(periodButtons))
     .addTextDisplayComponents(
       text(
         `-# Données collectées depuis le ${time(new Date(since()), TimestampStyles.LongDate)}` +

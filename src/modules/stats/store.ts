@@ -25,11 +25,23 @@ interface StatsData {
   /** Début de la collecte (ms). */
   since: number;
   total: Bucket;
+  /** Total par année civile. */
+  years: Record<string, Bucket>;
   /** Détail par jour (YYYY-MM-DD), limité aux DAYS_KEPT derniers jours. */
   days: Record<string, Bucket>;
 }
 
-const data = new JsonStore<StatsData>('stats-data.json', { since: Date.now(), total: {}, days: {} });
+const data = new JsonStore<StatsData>('stats-data.json', { since: Date.now(), total: {}, years: {}, days: {} });
+
+const currentYear = () => String(new Date().getFullYear());
+
+// Données antérieures au compteur annuel : si la collecte a commencé cette année, le total est celui de l'année.
+{
+  const { since, total, years } = data.get();
+  if (!Object.keys(years).length && String(new Date(since).getFullYear()) === currentYear()) {
+    data.update((d) => (d.years[currentYear()] = structuredClone(total)));
+  }
+}
 
 const DAYS_KEPT = 30;
 
@@ -44,8 +56,8 @@ let dirty = false;
 
 /** Ajoute (ou retire) une quantité. Gardé en mémoire : `flush()` écrit le fichier. */
 export function record(userId: string, channelKey: string, metric: Metric, amount: number): void {
-  const { total, days } = data.get();
-  for (const bucket of [total, (days[dayKey()] ??= {})]) {
+  const { total, years, days } = data.get();
+  for (const bucket of [total, (years[currentYear()] ??= {}), (days[dayKey()] ??= {})]) {
     // Retrait d'une réaction plus ancienne que ce compteur : rien à retirer.
     if (amount < 0 && !bucket[userId]?.[channelKey]) continue;
     const counts = ((bucket[userId] ??= {})[channelKey] ??= { messages: 0, voice: 0, reactions: 0 });
@@ -68,6 +80,7 @@ export function reset(): void {
   data.update((d) => {
     d.since = Date.now();
     d.total = {};
+    d.years = {};
     d.days = {};
   });
 }
@@ -75,12 +88,19 @@ export function reset(): void {
 export const since = () => data.get().since;
 export const trackedMembers = () => Object.keys(data.get().total).length;
 
-/** Compteurs sur les `period` derniers jours (0 = depuis le début). */
-export function rows(period: number): { userId: string; channelKey: string; counts: Counts }[] {
-  const { total, days } = data.get();
-  const oldest = dayKey(period - 1);
-  const buckets = period ? Object.keys(days).filter((day) => day >= oldest).map((day) => days[day]!) : [total];
-  return buckets.flatMap((bucket) =>
+/** Nombre de jours glissants, année en cours, ou depuis le début. */
+export type Period = '7' | '30' | 'year' | 'all';
+
+function bucketsFor(period: Period): Bucket[] {
+  const { total, years, days } = data.get();
+  if (period === 'all') return [total];
+  if (period === 'year') return [years[currentYear()] ?? {}];
+  const oldest = dayKey(Number(period) - 1);
+  return Object.keys(days).filter((day) => day >= oldest).map((day) => days[day]!);
+}
+
+export function rows(period: Period): { userId: string; channelKey: string; counts: Counts }[] {
+  return bucketsFor(period).flatMap((bucket) =>
     Object.entries(bucket).flatMap(([userId, channels]) =>
       Object.entries(channels).map(([channelKey, counts]) => ({ userId, channelKey, counts })),
     ),

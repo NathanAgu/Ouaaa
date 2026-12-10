@@ -122,13 +122,13 @@ Le bot compte les messages, le temps en vocal et les réactions de chaque membre
 | `/stats salon [salon]` | Membres les plus actifs d'un salon. |
 | `/stats serveur` | Activité de tout le serveur, salon par salon. |
 
-Des boutons changent la période (7 jours, 30 jours, depuis le début) et ouvrent le détail complet d'une statistique.
+Un sélecteur passe du résumé au détail complet d'une statistique (messages, vocal, réactions), et des boutons changent la période (7 jours, 30 jours, cette année, depuis le début).
 
 - **Réactions** : celles que le membre donne. Retirer une réaction la décompte.
 - **Vocal** : tout le temps passé dans un salon, même seul ou micro coupé, sauf le salon AFK et le hub. C'est différent de `/niveau`, qui ne compte que les minutes qui rapportent de l'XP.
 - Les fils comptent pour leur salon parent, et les salons vocaux temporaires sont regroupés, puisqu'ils sont supprimés une fois vides.
 - Les salons que la personne qui utilise la commande ne voit pas sont regroupés sous « Salons privés ».
-- Le détail par jour est gardé 30 jours ; au-delà, seul le total est conservé. Les données sont écrites chaque minute et à l'arrêt du bot.
+- Le détail par jour est gardé 30 jours ; au-delà, seuls le total de l'année et le total général sont conservés. Les données sont écrites chaque minute et à l'arrêt du bot.
 
 ## Structure
 

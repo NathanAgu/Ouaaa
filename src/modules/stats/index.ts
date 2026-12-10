@@ -1,7 +1,7 @@
 import { Events, GatewayIntentBits, Partials, type Client } from 'discord.js';
 import { env } from '../../env.js';
 import { replyError } from '../../ui.js';
-import { commandNames, commands, handleButton, handleCommand } from './commands.js';
+import { commandNames, commands, handleCommand, handleComponent } from './commands.js';
 import { flush } from './store.js';
 import { onMessage, onReaction, onVoiceStateUpdate, settleVoice, syncVoice } from './tracker.js';
 
@@ -55,7 +55,9 @@ export function setup(client: Client): void {
     if (!interaction.inCachedGuild() || interaction.guildId !== env.guildId) return;
     try {
       if (interaction.isChatInputCommand() && commandNames.has(interaction.commandName)) await handleCommand(interaction);
-      else if (interaction.isButton() && interaction.customId.startsWith('st:')) await handleButton(interaction);
+      else if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith('st:')) {
+        await handleComponent(interaction);
+      }
     } catch (err) {
       console.error('[stats] interaction :', err);
       await replyError(interaction);

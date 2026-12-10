@@ -1,6 +1,6 @@
 import { RateLimitError, type Attachment, type ContainerBuilder, type Guild } from 'discord.js';
 import { error, warning } from '../../ui.js';
-import { isPremium, profile, type BotProfile } from './store.js';
+import { isServerPremium, profile, type BotProfile } from './store.js';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -48,11 +48,11 @@ export async function syncProfile(guild: Guild): Promise<boolean> {
   const custom = { nick, bio, avatar: avatar?.data ?? null, banner: banner?.data ?? null };
   // On ne touche qu'à ce qui a été personnalisé (un pseudo donné à la main au bot est laissé tel quel).
   const changes = Object.fromEntries(
-    Object.entries(custom).flatMap(([key, value]) => (value === null ? [] : [[key, isPremium() ? value : null]])),
+    Object.entries(custom).flatMap(([key, value]) => (value === null ? [] : [[key, isServerPremium() ? value : null]])),
   ) as ProfileChanges;
   if (!Object.keys(changes).length) return false;
 
-  if (isPremium()) await updateProfile(guild, changes);
+  if (isServerPremium()) await updateProfile(guild, changes);
   else await guild.members.editMe(changes);
   return true;
 }

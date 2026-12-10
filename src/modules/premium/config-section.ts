@@ -10,7 +10,7 @@ import {
 import { buttonRow, error, info, separator, success, text, textInput } from '../../ui.js';
 import { editable, field, iconButton, label, sectionPanel, type ConfigSection } from '../config/section.js';
 import { downloadImage, profileFailure, updateProfile, type ProfileChanges } from './profile.js';
-import { isCustomized, isPremium, profile } from './store.js';
+import { isCustomized, isServerPremium, profile } from './store.js';
 
 const ID = 'profile';
 
@@ -26,18 +26,18 @@ export const configSection: ConfigSection = {
   name: 'Profil du bot',
   description: 'Le pseudo, l’avatar, la bannière et la bio du bot, rien que pour ce serveur.',
 
-  active: () => isPremium(),
+  active: () => isServerPremium(),
 
   summary() {
-    if (!isPremium()) return '💎 Réservé au premium';
+    if (!isServerPremium()) return '💎 Réservé au premium serveur';
     return isCustomized() ? '✅ Activé · profil personnalisé' : '✅ Activé · profil par défaut';
   },
 
   render() {
     const container = sectionPanel(this);
-    if (!isPremium()) {
+    if (!isServerPremium()) {
       return container.addTextDisplayComponents(
-        text('💎 **Fonctionnalité premium**\n-# Active l’abonnement avec `/premium` pour personnaliser le profil.'),
+        text('💎 **Fonctionnalité premium serveur**\n-# Active l’abonnement serveur avec `/premium` pour personnaliser le profil.'),
       );
     }
 
@@ -84,7 +84,7 @@ export const configSection: ConfigSection = {
 
   async handle(i, action) {
     // L'abonnement a pu être désactivé depuis l'ouverture du panneau.
-    if (!isPremium()) return error('Cette fonctionnalité est réservée au premium.');
+    if (!isServerPremium()) return error('Cette fonctionnalité est réservée au premium serveur.');
 
     try {
       switch (action) {

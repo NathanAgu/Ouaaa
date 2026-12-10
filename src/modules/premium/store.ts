@@ -1,22 +1,46 @@
 import { JsonStore } from '../../storage.js';
 
-interface Subscription {
-  /** Début de l'abonnement simulé (ms). null = pas d'abonnement. */
+interface Subscriptions {
+  /** Début de l'abonnement serveur (ms). null = pas d'abonnement. */
   since: number | null;
+  /** Membre qui a pris l'abonnement serveur : l'abonnement utilisateur lui est offert. */
+  buyerId: string | null;
+  /** Abonnements utilisateur : ID du membre → début (ms). */
+  users: Record<string, number>;
 }
 
-const subscription = new JsonStore<Subscription>('premium-subscription.json', { since: null });
-
 /**
- * Le serveur est-il abonné ? Toutes les fonctionnalités premium passent par ici.
- * L'abonnement est simulé (/premium) : pour brancher la vraie boutique, il suffira de lire ici
- * les droits (« entitlements ») fournis par Discord.
+ * Abonnements simulés (/premium). Toutes les fonctionnalités premium passent par isServerPremium()
+ * et isUserPremium() : pour brancher la vraie boutique, il suffira d'y lire les droits
+ * (« entitlements ») fournis par Discord.
  */
-export const isPremium = (): boolean => subscription.get().since !== null;
-export const premiumSince = (): number | null => subscription.get().since;
+const subscriptions = new JsonStore<Subscriptions>('premium-subscription.json', { since: null, buyerId: null, users: {} });
 
-export function setPremium(active: boolean): void {
-  subscription.update((s) => (s.since = active ? (s.since ?? Date.now()) : null));
+export const isServerPremium = (): boolean => subscriptions.get().since !== null;
+/** Le membre a-t-il les avantages utilisateur, par son propre abonnement ou offerts ? */
+export const isUserPremium = (userId: string): boolean => ownUserSince(userId) !== null || isUserGifted(userId);
+
+export const serverSubscription = () => {
+  const { since, buyerId } = subscriptions.get();
+  return since === null ? null : { since, buyerId };
+};
+/** Début de l'abonnement utilisateur pris par le membre lui-même. */
+export const ownUserSince = (userId: string): number | null => subscriptions.get().users[userId] ?? null;
+/** Abonnement utilisateur offert avec l'abonnement serveur. */
+export const isUserGifted = (userId: string): boolean => serverSubscription()?.buyerId === userId;
+
+export function setServerPremium(active: boolean, buyerId: string): void {
+  subscriptions.update((s) => {
+    s.since = active ? Date.now() : null;
+    s.buyerId = active ? buyerId : null;
+  });
+}
+
+export function setUserPremium(active: boolean, userId: string): void {
+  subscriptions.update((s) => {
+    if (active) s.users[userId] = Date.now();
+    else delete s.users[userId];
+  });
 }
 
 export interface ProfileImage {

@@ -7,7 +7,7 @@ Bot Discord (TypeScript / discord.js v14) pour **un seul serveur**, avec :
 - des **anniversaires** annoncés automatiquement, avec un rôle du jour ;
 - des **niveaux** : XP gagnée en écrivant et en vocal, classement et rôles de récompense ;
 - des **statistiques** : messages, temps en vocal et réactions, salon par salon ;
-- un abonnement **premium** simulé, qui débloque la personnalisation du profil du bot.
+- deux abonnements **premium** simulés, utilisateur et serveur ; le second débloque la personnalisation du profil du bot.
 
 ## Installation
 
@@ -135,15 +135,17 @@ Un sélecteur passe du résumé au détail complet d'une statistique (messages, 
 
 ## Premium
 
-`/premium` (permission « Gérer le serveur ») affiche les avantages et un bouton pour activer ou désactiver un abonnement serveur **simulé** : aucun paiement, et aucun lien avec la boutique Discord.
+`/premium` (permission « Gérer le serveur ») affiche deux abonnements **simulés**, chacun avec ses avantages et un bouton pour l'activer ou le désactiver : aucun paiement, et aucun lien avec la boutique Discord.
 
-| Avantage | Où le régler |
-| --- | --- |
-| 🎨 **Profil du bot** : pseudo, avatar, bannière et bio propres au serveur | `/config` → Profil du bot |
+| Abonnement | Pour qui | Avantages |
+| --- | --- | --- |
+| 👤 **Utilisateur** | La personne qui clique | Aucun pour l'instant |
+| 🏠 **Serveur** | Tout le serveur | 🎨 **Profil du bot** (pseudo, avatar, bannière et bio, dans `/config` → Profil du bot) et 🎁 premium utilisateur offert à la personne qui prend l'abonnement |
 
-- À la désactivation, le bot reprend son profil par défaut. Les réglages sont conservés et réappliqués à la réactivation.
+- Le premium utilisateur offert prend fin avec l'abonnement serveur. Un abonnement utilisateur pris à part n'est pas touché.
+- À la désactivation de l'abonnement serveur, le bot reprend son profil par défaut. Les réglages sont conservés et réappliqués à la réactivation.
 - Ce profil ne vaut que sur le serveur : en message privé (modmail), le bot garde son profil général.
-- Pour réserver une autre fonctionnalité au premium, vérifier `isPremium()` (`src/modules/premium/store.ts`). C'est aussi là que se brancherait la vraie boutique.
+- Pour réserver une autre fonctionnalité au premium, vérifier `isServerPremium()` ou `isUserPremium(userId)` (`src/modules/premium/store.ts`). C'est aussi là que se brancherait la vraie boutique.
 
 ## Structure
 
@@ -193,7 +195,7 @@ src/
     config-section.ts   # section du panneau /config
     index.ts            # branchement des événements
   modules/premium/
-    store.ts            # abonnement simulé (isPremium), profil enregistré
+    store.ts            # abonnements simulés (isServerPremium, isUserPremium), profil enregistré
     profile.ts          # application du profil sur Discord, images
     commands.ts         # /premium
     config-section.ts   # section « Profil du bot » du panneau /config

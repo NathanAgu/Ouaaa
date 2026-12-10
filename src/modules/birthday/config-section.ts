@@ -1,5 +1,5 @@
-import { ActionRowBuilder, ChannelType, ContainerBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
-import { Colors, separator, text } from '../../ui.js';
+import { ActionRowBuilder, ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { Colors, panel, separator } from '../../ui.js';
 import { channelSelect, editable, field, label, roleSelect, selected, toggle, type ConfigSection } from '../config/section.js';
 import { BIRTHDAY_COLOR } from './announce.js';
 import { isValidTimezone } from './dates.js';
@@ -16,7 +16,7 @@ export const configSection: ConfigSection = {
   id: ID,
   emoji: '🎂',
   name: 'Anniversaires',
-  description: 'Annonce les anniversaires des membres et leur donne un rôle pour la journée.',
+  description: 'Un message pour chaque anniversaire, et un rôle à porter toute la journée.',
 
   summary() {
     const c = config.get();
@@ -28,10 +28,7 @@ export const configSection: ConfigSection = {
 
   render() {
     const c = config.get();
-    return new ContainerBuilder()
-      .setAccentColor(c.channelId ? BIRTHDAY_COLOR : Colors.neutral)
-      .addTextDisplayComponents(text(`## 🎂 Anniversaires\n-# ${this.description}`))
-      .addSeparatorComponents(separator())
+    return panel({ title: '🎂 Anniversaires', description: this.description, color: c.channelId ? BIRTHDAY_COLOR : Colors.neutral })
       .addTextDisplayComponents(label('Salon des annonces', 'Vide la sélection pour désactiver les annonces.'))
       .addActionRowComponents(
         channelSelect(ID, 'channel', [ChannelType.GuildText, ChannelType.GuildAnnouncement], c.channelId, 'Choisir le salon…'),

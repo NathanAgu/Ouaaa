@@ -3,12 +3,11 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
-  ContainerBuilder,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
-import { Colors, separator, text } from '../../ui.js';
+import { Colors, panel, separator } from '../../ui.js';
 import {
   cfgId,
   channelSelect,
@@ -36,7 +35,7 @@ export const configSection: ConfigSection = {
   id: ID,
   emoji: '📨',
   name: 'Modmail',
-  description: 'Les MP envoyés au bot deviennent des tickets dans un salon forum.',
+  description: 'Les membres contactent le staff en écrivant au bot. Chaque conversation a son post dans le forum.',
 
   summary() {
     const c = config.get();
@@ -45,10 +44,7 @@ export const configSection: ConfigSection = {
 
   render() {
     const c = config.get();
-    const container = new ContainerBuilder()
-      .setAccentColor(c.forumChannelId ? Colors.success : Colors.neutral)
-      .addTextDisplayComponents(text(`## 📨 Modmail\n-# ${this.description}`))
-      .addSeparatorComponents(separator())
+    const container = panel({ title: '📨 Modmail', description: this.description, color: c.forumChannelId ? Colors.success : Colors.neutral })
       .addTextDisplayComponents(
         label('Forum des tickets', 'Les tags 🟢 Ouvert et 🔴 Fermé y sont créés si besoin. Vide la sélection pour désactiver.'),
       )

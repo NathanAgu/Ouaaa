@@ -38,6 +38,22 @@ export const text = (content: string) => new TextDisplayBuilder().setContent(con
 export const separator = (large = false, divider = true) =>
   new SeparatorBuilder().setDivider(divider).setSpacing(large ? SeparatorSpacingSize.Large : SeparatorSpacingSize.Small);
 
+export interface PanelOptions {
+  title: string;
+  description: string;
+  /** Couleur de la bordure (aucune par défaut). */
+  color?: number;
+}
+
+/** Container commençant par la partie titre commune : titre, description, séparateur. */
+export function panel({ title, description, color }: PanelOptions): ContainerBuilder {
+  const container = new ContainerBuilder()
+    .addTextDisplayComponents(text(`# ${title}\n${description}`))
+    .addSeparatorComponents(separator());
+  if (color !== undefined) container.setAccentColor(color);
+  return container;
+}
+
 /** Devine la teinte d'une notice depuis son emoji de tête. */
 function inferTone(content: string): Tone {
   if (/^(❌|⛔)/u.test(content)) return 'danger';

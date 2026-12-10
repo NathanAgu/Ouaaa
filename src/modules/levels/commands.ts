@@ -13,7 +13,7 @@ import {
   type GuildMember,
   type User,
 } from 'discord.js';
-import { ephemeralNotice, NO_MENTIONS, separator, text, V2 } from '../../ui.js';
+import { ephemeralNotice, NO_MENTIONS, panel, separator, text, V2 } from '../../ui.js';
 import { changeStats, LEVELS_COLOR, rankOf, ranking } from './engine.js';
 import { config, emptyStats, members, sortedRewards } from './store.js';
 import { formatDuration, formatNumber, levelInfo, progressBar, totalXpFor } from './xp.js';
@@ -143,10 +143,7 @@ export function leaderboard(page: number, viewer: GuildMember | User) {
   page = Math.min(Math.max(1, page), pages);
   const start = (page - 1) * PAGE_SIZE;
 
-  const container = new ContainerBuilder()
-    .setAccentColor(LEVELS_COLOR)
-    .addTextDisplayComponents(text('# 🏆 Classement\nClassement des membres par niveau sur le serveur.'))
-    .addSeparatorComponents(separator());
+  const container = panel({ title: '🏆 Classement', description: 'Les membres les plus actifs, à l’écrit comme en vocal.', color: LEVELS_COLOR });
 
   const pageEntries = entries.slice(start, start + PAGE_SIZE);
   if (!pageEntries.length) container.addTextDisplayComponents(text('*Personne n’a encore gagné d’XP.*'));

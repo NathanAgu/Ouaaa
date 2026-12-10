@@ -1,5 +1,5 @@
-import { ButtonBuilder, ButtonStyle, ContainerBuilder, SectionBuilder, type VoiceChannel } from 'discord.js';
-import { NO_MENTIONS, separator, text, V2 } from '../../ui.js';
+import { ButtonBuilder, ButtonStyle, SectionBuilder, type VoiceChannel } from 'discord.js';
+import { NO_MENTIONS, panel, separator, text, V2 } from '../../ui.js';
 import { isHidden, isLocked } from './channels.js';
 import { channels } from './store.js';
 
@@ -24,9 +24,7 @@ export function buildPanel(channel: VoiceChannel) {
   const state = [locked ? 'Verrouillé' : 'Ouvert', ...(hidden ? ['Invisible'] : [])].join(' · ');
   const name = channel.name.replaceAll('`', 'ˋ');
 
-  const container = new ContainerBuilder()
-    .addTextDisplayComponents(text('# 🎛️ Contrôle du salon vocal'))
-    .addSeparatorComponents(separator())
+  const container = panel({ title: '🎛️ Contrôle du salon vocal', description: 'Nom, accès et membres : tout se règle ici.' })
     .addTextDisplayComponents(
       text(`Salon : \`${name}\`\nPropriétaire : ${ownerId ? `<@${ownerId}>` : '`aucun`'}\nÉtat : \`${state}\``),
     )

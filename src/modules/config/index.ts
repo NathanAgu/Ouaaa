@@ -2,19 +2,19 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  ContainerBuilder,
   Events,
   GatewayIntentBits,
   PermissionFlagsBits as F,
   SectionBuilder,
   SlashCommandBuilder,
   type Client,
+  type ContainerBuilder,
   type ModalMessageModalSubmitInteraction,
   type ModalSubmitInteraction,
   type Partials,
 } from 'discord.js';
 import { env } from '../../env.js';
-import { Colors, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, separator, text, V2 } from '../../ui.js';
+import { Colors, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, panel, separator, text, V2 } from '../../ui.js';
 import type { ConfigInteraction, ConfigSection } from './section.js';
 
 export type { ConfigSection } from './section.js';
@@ -29,10 +29,7 @@ export function createConfigModule(sections: ConfigSection[]) {
   ];
 
   function home(): ContainerBuilder {
-    const container = new ContainerBuilder()
-      .setAccentColor(Colors.primary)
-      .addTextDisplayComponents(text('# ⚙️ Configuration\nChoisis un module pour voir et modifier ses réglages.'))
-      .addSeparatorComponents(separator());
+    const container = panel({ title: '⚙️ Configuration', description: 'Tous les réglages du bot, module par module.', color: Colors.primary });
 
     for (const s of sections) {
       container.addSectionComponents(

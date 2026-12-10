@@ -3,12 +3,11 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
-  ContainerBuilder,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
-import { Colors, separator, text } from '../../ui.js';
+import { Colors, panel, separator } from '../../ui.js';
 import { cfgId, channelSelect, editable, field, label, selected, toggle, type ConfigSection } from '../config/section.js';
 import { createCategory, createHub } from './commands.js';
 import { config } from './store.js';
@@ -30,7 +29,7 @@ export const configSection: ConfigSection = {
   id: ID,
   emoji: '🔊',
   name: 'Salons vocaux temporaires',
-  description: 'Un salon « Rejoindre pour créer » qui génère un salon vocal personnel.',
+  description: 'Chaque membre qui rejoint le hub obtient son propre salon, supprimé une fois vide.',
 
   summary() {
     const c = config.get();
@@ -39,10 +38,7 @@ export const configSection: ConfigSection = {
 
   render() {
     const c = config.get();
-    const container = new ContainerBuilder()
-      .setAccentColor(c.hubChannelId ? Colors.success : Colors.neutral)
-      .addTextDisplayComponents(text(`## 🔊 Salons vocaux temporaires\n-# ${this.description}`))
-      .addSeparatorComponents(separator())
+    const container = panel({ title: '🔊 Salons vocaux temporaires', description: this.description, color: c.hubChannelId ? Colors.success : Colors.neutral })
       .addTextDisplayComponents(label('Salon hub', 'Rejoindre ce salon crée un salon vocal. Vide la sélection pour désactiver le module.'))
       .addActionRowComponents(channelSelect(ID, 'hub', [ChannelType.GuildVoice], c.hubChannelId, 'Choisir le salon hub…'));
 

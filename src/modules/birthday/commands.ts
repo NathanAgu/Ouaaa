@@ -1,12 +1,11 @@
 import {
-  ContainerBuilder,
   PermissionFlagsBits as F,
   SlashCommandBuilder,
   type ChatInputCommandInteraction,
   type Guild,
   type SlashCommandSubcommandBuilder,
 } from 'discord.js';
-import { EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, separator, text, V2 } from '../../ui.js';
+import { EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, panel, separator, text, V2 } from '../../ui.js';
 import { BIRTHDAY_COLOR, buildAnnouncement } from './announce.js';
 import { daysUntil, formatDate, formatDelay, isValidDate, MONTHS, nowIn, upcomingAge } from './dates.js';
 import { birthdays, config, type Birthday } from './store.js';
@@ -182,10 +181,7 @@ async function upcoming(i: ChatInputCommandInteraction<'cached'>) {
     return `\`${formatDate({ day: b.day, month: b.month }).padEnd(12)}\` <@${id}> · ${when}${age ? ` · ${age} ans` : ''}`;
   });
 
-  const container = new ContainerBuilder()
-    .setAccentColor(BIRTHDAY_COLOR)
-    .addTextDisplayComponents(text('## 📅 Prochains anniversaires'))
-    .addSeparatorComponents(separator())
+  const container = panel({ title: '📅 Prochains anniversaires', description: 'Les prochaines dates à fêter sur le serveur.', color: BIRTHDAY_COLOR })
     .addTextDisplayComponents(text(lines.length ? lines.join('\n') : '*Aucun anniversaire enregistré pour le moment.*'))
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(text('-# Ajoute le tien avec `/anniversaire definir`'));

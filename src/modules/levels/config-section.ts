@@ -4,7 +4,6 @@ import {
   ButtonStyle,
   ChannelSelectMenuBuilder,
   ChannelType,
-  ContainerBuilder,
   LabelBuilder,
   ModalBuilder,
   RoleSelectMenuBuilder,
@@ -13,7 +12,7 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
-import { Colors, separator, text } from '../../ui.js';
+import { Colors, panel, separator, text } from '../../ui.js';
 import { cfgId, channelSelect, editable, field, label, selected, toggle, type ConfigSection } from '../config/section.js';
 import { LEVELS_COLOR, syncAllRewards } from './engine.js';
 import { config, members, sortedRewards } from './store.js';
@@ -43,7 +42,7 @@ export const configSection: ConfigSection = {
   id: ID,
   emoji: '⭐',
   name: 'Niveaux',
-  description: 'Les membres gagnent de l’XP en écrivant et en vocal, et débloquent des rôles.',
+  description: 'De l’XP pour les messages et le temps en vocal, des rôles à débloquer en montant de niveau.',
 
   summary() {
     const c = config.get();
@@ -57,10 +56,7 @@ export const configSection: ConfigSection = {
     const c = config.get();
     const rewards = sortedRewards();
 
-    const container = new ContainerBuilder()
-      .setAccentColor(c.enabled ? LEVELS_COLOR : Colors.neutral)
-      .addTextDisplayComponents(text(`## ⭐ Niveaux\n-# ${this.description}`))
-      .addSeparatorComponents(separator())
+    const container = panel({ title: '⭐ Niveaux', description: this.description, color: c.enabled ? LEVELS_COLOR : Colors.neutral })
       .addSectionComponents(
         toggle(ID, 'enabled', 'Gain d’XP', 'Les données sont conservées quand le module est désactivé.', c.enabled),
         editable(

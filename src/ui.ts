@@ -11,17 +11,6 @@ import {
   type MessageMentionOptions,
 } from 'discord.js';
 
-/** Palette commune à tous les modules. */
-export const Colors = {
-  primary: 0x5865f2,
-  success: 0x57f287,
-  danger: 0xed4245,
-  warning: 0xfee75c,
-  neutral: 0x99aab5,
-} as const;
-
-export type Tone = keyof typeof Colors;
-
 export const V2 = MessageFlags.IsComponentsV2;
 export const EPHEMERAL_V2 = MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral;
 
@@ -41,41 +30,28 @@ export const separator = (large = false, divider = true) =>
 export interface PanelOptions {
   title: string;
   description: string;
-  /** Couleur de la bordure (aucune par défaut). */
-  color?: number;
 }
 
 /** Container commençant par la partie titre commune : titre, description, séparateur. */
-export function panel({ title, description, color }: PanelOptions): ContainerBuilder {
-  const container = new ContainerBuilder()
+export function panel({ title, description }: PanelOptions): ContainerBuilder {
+  return new ContainerBuilder()
     .addTextDisplayComponents(text(`# ${title}\n${description}`))
     .addSeparatorComponents(separator());
-  if (color !== undefined) container.setAccentColor(color);
-  return container;
 }
 
-/** Devine la teinte d'une notice depuis son emoji de tête. */
-function inferTone(content: string): Tone {
-  if (/^(❌|⛔)/u.test(content)) return 'danger';
-  if (/^(✅|🔓|👑|🙋)/u.test(content)) return 'success';
-  if (/^(⏳|⚠️|🔒)/u.test(content)) return 'warning';
-  if (/^(ℹ️|🤷)/u.test(content)) return 'neutral';
-  return 'primary';
-}
-
-/** Message court (confirmation, erreur…) dans un container coloré. */
-export function notice(content: string, tone: Tone = inferTone(content)): ContainerBuilder {
-  return new ContainerBuilder().setAccentColor(Colors[tone]).addTextDisplayComponents(text(content));
+/** Message court (confirmation, erreur…) dans un container. */
+export function notice(content: string): ContainerBuilder {
+  return new ContainerBuilder().addTextDisplayComponents(text(content));
 }
 
 /** Options pour une réponse éphémère contenant une notice. */
-export function ephemeralNotice(content: string, tone?: Tone) {
-  return { components: [notice(content, tone)], flags: EPHEMERAL_V2, allowedMentions: NO_MENTIONS } as const;
+export function ephemeralNotice(content: string) {
+  return { components: [notice(content)], flags: EPHEMERAL_V2, allowedMentions: NO_MENTIONS } as const;
 }
 
 /** Options pour éditer une réponse (après defer) avec une notice. */
-export function editNotice(content: string, tone?: Tone) {
-  return { components: [notice(content, tone)], flags: V2, allowedMentions: NO_MENTIONS } as const;
+export function editNotice(content: string) {
+  return { components: [notice(content)], flags: V2, allowedMentions: NO_MENTIONS } as const;
 }
 
 // ---------------------------------------------------------------------------

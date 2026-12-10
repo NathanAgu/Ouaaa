@@ -7,7 +7,7 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
-import { Colors, panel, separator } from '../../ui.js';
+import { panel, separator } from '../../ui.js';
 import { cfgId, channelSelect, editable, field, label, selected, toggle, type ConfigSection } from '../config/section.js';
 import { createCategory, createHub } from './commands.js';
 import { config } from './store.js';
@@ -38,7 +38,7 @@ export const configSection: ConfigSection = {
 
   render() {
     const c = config.get();
-    const container = panel({ title: '🔊 Salons vocaux temporaires', description: this.description, color: c.hubChannelId ? Colors.success : Colors.neutral })
+    const container = panel({ title: '🔊 Salons vocaux temporaires', description: this.description })
       .addTextDisplayComponents(label('Salon hub', 'Rejoindre ce salon crée un salon vocal. Vide la sélection pour désactiver le module.'))
       .addActionRowComponents(channelSelect(ID, 'hub', [ChannelType.GuildVoice], c.hubChannelId, 'Choisir le salon hub…'));
 

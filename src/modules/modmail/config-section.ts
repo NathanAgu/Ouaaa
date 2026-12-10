@@ -7,7 +7,7 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
-import { Colors, panel, separator } from '../../ui.js';
+import { panel, separator } from '../../ui.js';
 import {
   cfgId,
   channelSelect,
@@ -44,7 +44,7 @@ export const configSection: ConfigSection = {
 
   render() {
     const c = config.get();
-    const container = panel({ title: '📨 Modmail', description: this.description, color: c.forumChannelId ? Colors.success : Colors.neutral })
+    const container = panel({ title: '📨 Modmail', description: this.description })
       .addTextDisplayComponents(
         label('Forum des tickets', 'Les tags 🟢 Ouvert et 🔴 Fermé y sont créés si besoin. Vide la sélection pour désactiver.'),
       )

@@ -19,7 +19,7 @@ import {
   type ModalSubmitInteraction,
   type VoiceChannel,
 } from 'discord.js';
-import { Colors, editNotice, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, separator, text, V2 } from '../../ui.js';
+import { editNotice, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, separator, text, V2 } from '../../ui.js';
 import {
   getTempChannel,
   isHidden,
@@ -420,7 +420,6 @@ async function transferOrClaim(i: ButtonInteraction<'cached'>, ctx: Ctx) {
   await i.reply({
     components: [
       new ContainerBuilder()
-        .setAccentColor(Colors.primary)
         .addTextDisplayComponents(
           text('### 👑 Transférer la propriété\nLe nouveau propriétaire contrôlera le salon. L’ancien garde l’accès.'),
         )

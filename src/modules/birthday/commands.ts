@@ -6,7 +6,7 @@ import {
   type SlashCommandSubcommandBuilder,
 } from 'discord.js';
 import { EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, panel, separator, text, V2 } from '../../ui.js';
-import { BIRTHDAY_COLOR, buildAnnouncement } from './announce.js';
+import { buildAnnouncement } from './announce.js';
 import { daysUntil, formatDate, formatDelay, isValidDate, MONTHS, nowIn, upcomingAge } from './dates.js';
 import { birthdays, config, type Birthday } from './store.js';
 
@@ -115,7 +115,7 @@ async function setBirthday(i: ChatInputCommandInteraction<'cached'>, userId: str
   const b: Birthday = { day, month, year };
   const delay = formatDelay(daysUntil(b, nowIn(config.get().timezone)));
   const who = self ? 'Ton anniversaire' : `L’anniversaire de <@${userId}>`;
-  await i.reply(ephemeralNotice(`🎂 ${who} est enregistré : **${formatDate(b)}**\n-# Prochain : ${delay}`, 'success'));
+  await i.reply(ephemeralNotice(`🎂 ${who} est enregistré : **${formatDate(b)}**\n-# Prochain : ${delay}`));
 }
 
 async function removeBirthday(i: ChatInputCommandInteraction<'cached'>, userId: string, self: boolean) {
@@ -151,7 +151,6 @@ async function show(i: ChatInputCommandInteraction<'cached'>) {
     ephemeralNotice(
       `🎂 ${self ? 'Ton anniversaire' : `L’anniversaire de ${user}`} : **${date}**\n` +
         `-# ${days === 0 ? 'C’est aujourd’hui !' : `Prochain ${formatDelay(days)}`}${age ? ` · ${age} ans` : ''}`,
-      'primary',
     ),
   );
 }
@@ -181,7 +180,7 @@ async function upcoming(i: ChatInputCommandInteraction<'cached'>) {
     return `\`${formatDate({ day: b.day, month: b.month }).padEnd(12)}\` <@${id}> · ${when}${age ? ` · ${age} ans` : ''}`;
   });
 
-  const container = panel({ title: '📅 Prochains anniversaires', description: 'Les prochaines dates à fêter sur le serveur.', color: BIRTHDAY_COLOR })
+  const container = panel({ title: '📅 Prochains anniversaires', description: 'Les prochaines dates à fêter sur le serveur.' })
     .addTextDisplayComponents(text(lines.length ? lines.join('\n') : '*Aucun anniversaire enregistré pour le moment.*'))
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(text('-# Ajoute le tien avec `/anniversaire definir`'));

@@ -12,9 +12,9 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
-import { Colors, panel, separator, text } from '../../ui.js';
+import { panel, separator, text } from '../../ui.js';
 import { cfgId, channelSelect, editable, field, label, selected, toggle, type ConfigSection } from '../config/section.js';
-import { LEVELS_COLOR, syncAllRewards } from './engine.js';
+import { syncAllRewards } from './engine.js';
 import { config, members, sortedRewards } from './store.js';
 
 const ID = 'levels';
@@ -56,7 +56,7 @@ export const configSection: ConfigSection = {
     const c = config.get();
     const rewards = sortedRewards();
 
-    const container = panel({ title: '⭐ Niveaux', description: this.description, color: c.enabled ? LEVELS_COLOR : Colors.neutral })
+    const container = panel({ title: '⭐ Niveaux', description: this.description })
       .addSectionComponents(
         toggle(ID, 'enabled', 'Gain d’XP', 'Les données sont conservées quand le module est désactivé.', c.enabled),
         editable(

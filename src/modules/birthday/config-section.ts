@@ -1,7 +1,6 @@
 import { ActionRowBuilder, ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
-import { Colors, panel, separator } from '../../ui.js';
+import { panel, separator } from '../../ui.js';
 import { channelSelect, editable, field, label, roleSelect, selected, toggle, type ConfigSection } from '../config/section.js';
-import { BIRTHDAY_COLOR } from './announce.js';
 import { isValidTimezone } from './dates.js';
 import { birthdays, config } from './store.js';
 
@@ -28,7 +27,7 @@ export const configSection: ConfigSection = {
 
   render() {
     const c = config.get();
-    return panel({ title: '🎂 Anniversaires', description: this.description, color: c.channelId ? BIRTHDAY_COLOR : Colors.neutral })
+    return panel({ title: '🎂 Anniversaires', description: this.description })
       .addTextDisplayComponents(label('Salon des annonces', 'Vide la sélection pour désactiver les annonces.'))
       .addActionRowComponents(
         channelSelect(ID, 'channel', [ChannelType.GuildText, ChannelType.GuildAnnouncement], c.channelId, 'Choisir le salon…'),

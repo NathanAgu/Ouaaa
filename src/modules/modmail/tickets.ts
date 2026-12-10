@@ -21,14 +21,12 @@ import {
 import {
   attachmentLinks,
   attachmentsToComponents,
-  Colors,
   MAX_TEXT,
   NO_MENTIONS,
   notice,
   separator,
   text,
   V2,
-  type Tone,
 } from '../../ui.js';
 import { config, tickets } from './store.js';
 
@@ -79,8 +77,8 @@ export async function findOpenTicket(guild: Guild, userId: string): Promise<AnyT
 type Target = { send: (options: MessageCreateOptions) => Promise<Message> };
 
 /** Message relayé : en-tête discret, contenu, puis pièces jointes en galerie/fichiers. */
-function relayContainer(color: number, header: string, content: string): ContainerBuilder {
-  const container = new ContainerBuilder().setAccentColor(color).addTextDisplayComponents(text(`-# ${header}`));
+function relayContainer(header: string, content: string): ContainerBuilder {
+  const container = new ContainerBuilder().addTextDisplayComponents(text(`-# ${header}`));
   if (content) container.addTextDisplayComponents(text(content.slice(0, MAX_TEXT)));
   return container;
 }
@@ -105,8 +103,8 @@ async function sendRelay(target: Target, build: () => ContainerBuilder, attachme
 }
 
 /** Bandeau système (accueil, fermeture, réouverture…). */
-function systemMessage(content: string, tone: Tone = 'neutral') {
-  return { components: [notice(content, tone)], flags: V2, allowedMentions: NO_MENTIONS } as const;
+function systemMessage(content: string) {
+  return { components: [notice(content)], flags: V2, allowedMentions: NO_MENTIONS } as const;
 }
 
 function staffHeader(guild: Guild, staff: GuildMember | User): string {
@@ -121,7 +119,6 @@ function staffHeader(guild: Guild, staff: GuildMember | User): string {
 function ticketHeader(user: User, member: GuildMember | null, previous: number) {
   const { pingRoleId, notePrefix } = config.get();
   const container = new ContainerBuilder()
-    .setAccentColor(Colors.primary)
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(
@@ -211,8 +208,8 @@ function enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
 }
 
 /** Réponse en MP à l'utilisateur (erreurs, informations). */
-export function dmNotice(content: string, tone?: Tone) {
-  return { components: [notice(content, tone)], flags: V2, allowedMentions: NO_MENTIONS } as const;
+export function dmNotice(content: string) {
+  return { components: [notice(content)], flags: V2, allowedMentions: NO_MENTIONS } as const;
 }
 
 /** DM d'un utilisateur → thread du ticket. */
@@ -232,12 +229,12 @@ export function relayFromUser(guild: Guild, message: Message): Promise<void> {
     const { thread, created } = await getOrCreateTicket(guild, message.author);
 
     const header = `👤 **${member.displayName}** · ${time(message.createdAt, TimestampStyles.ShortTime)}`;
-    await sendRelay(thread, () => relayContainer(Colors.success, header, message.content), message.attachments);
+    await sendRelay(thread, () => relayContainer(header, message.content), message.attachments);
     await message.react('✅').catch(() => {});
 
     if (created) {
       await message.author
-        .send(systemMessage(`## 📨 Ticket ouvert\n${config.get().greeting}`, 'primary'))
+        .send(systemMessage(`## 📨 Ticket ouvert\n${config.get().greeting}`))
         .catch(() => {});
     }
   });
@@ -256,18 +253,18 @@ export async function relayFromStaff(thread: AnyThreadChannel, message: Message<
   const ticket = tickets.get()[thread.id]!;
   const user = await message.client.users.fetch(ticket.userId).catch(() => null);
   if (!user) {
-    await message.reply(systemMessage('❌ Utilisateur introuvable.', 'danger'));
+    await message.reply(systemMessage('❌ Utilisateur introuvable.'));
     return;
   }
 
   const header = staffHeader(thread.guild, message.member ?? message.author);
   try {
-    await sendRelay(user, () => relayContainer(Colors.primary, header, message.content), message.attachments);
+    await sendRelay(user, () => relayContainer(header, message.content), message.attachments);
     await message.react('✅').catch(() => {});
   } catch {
     await message.react('❌').catch(() => {});
     await message
-      .reply(systemMessage('❌ Impossible d’envoyer le message : l’utilisateur a probablement fermé ses MP.', 'danger'))
+      .reply(systemMessage('❌ Impossible d’envoyer le message : l’utilisateur a probablement fermé ses MP.'))
       .catch(() => {});
   }
 }
@@ -275,8 +272,8 @@ export async function relayFromStaff(thread: AnyThreadChannel, message: Message<
 /** Envoi d'un message staff hors thread (commande /modmail contacter). */
 export async function sendStaffMessage(thread: AnyThreadChannel, staff: GuildMember, user: User, content: string) {
   const header = staffHeader(thread.guild, staff);
-  await user.send({ components: [relayContainer(Colors.primary, header, content)], flags: V2, allowedMentions: NO_MENTIONS });
-  const copy = relayContainer(Colors.primary, header, content).addTextDisplayComponents(
+  await user.send({ components: [relayContainer(header, content)], flags: V2, allowedMentions: NO_MENTIONS });
+  const copy = relayContainer(header, content).addTextDisplayComponents(
     text(`-# 📤 Envoyé par ${staff} via \`/modmail contacter\``),
   );
   await thread.send({ components: [copy], flags: V2, allowedMentions: NO_MENTIONS });
@@ -312,13 +309,13 @@ export async function onThreadUpdate(oldThread: AnyThreadChannel, newThread: Any
     const reason = closeReasons.get(newThread.id);
     closeReasons.delete(newThread.id);
     const reasonLine = reason ? `\n> **Raison :** ${reason}` : '';
-    await user?.send(systemMessage(`## 🔒 Ticket fermé\n${config.get().closeMessage}${reasonLine}`, 'danger')).catch(() => {});
-    await newThread.send(systemMessage(`🔒 **Ticket fermé**${reasonLine}`, 'danger')).catch(() => {});
+    await user?.send(systemMessage(`## 🔒 Ticket fermé\n${config.get().closeMessage}${reasonLine}`)).catch(() => {});
+    await newThread.send(systemMessage(`🔒 **Ticket fermé**${reasonLine}`)).catch(() => {});
     await newThread.setArchived(true).catch(() => {});
   } else {
     await user
-      ?.send(systemMessage('## 🔓 Ticket rouvert\nL’équipe a rouvert ton ticket : tu peux continuer la conversation ici.', 'success'))
+      ?.send(systemMessage('## 🔓 Ticket rouvert\nL’équipe a rouvert ton ticket : tu peux continuer la conversation ici.'))
       .catch(() => {});
-    await newThread.send(systemMessage('🔓 **Ticket rouvert**', 'success')).catch(() => {});
+    await newThread.send(systemMessage('🔓 **Ticket rouvert**')).catch(() => {});
   }
 }

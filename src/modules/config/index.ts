@@ -14,7 +14,7 @@ import {
   type Partials,
 } from 'discord.js';
 import { env } from '../../env.js';
-import { Colors, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, panel, separator, text, V2 } from '../../ui.js';
+import { EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, panel, separator, text, V2 } from '../../ui.js';
 import type { ConfigInteraction, ConfigSection } from './section.js';
 
 export type { ConfigSection } from './section.js';
@@ -29,7 +29,7 @@ export function createConfigModule(sections: ConfigSection[]) {
   ];
 
   function home(): ContainerBuilder {
-    const container = panel({ title: '⚙️ Configuration', description: 'Tous les réglages du bot, module par module.', color: Colors.primary });
+    const container = panel({ title: '⚙️ Configuration', description: 'Tous les réglages du bot, module par module.' });
 
     for (const s of sections) {
       container.addSectionComponents(

@@ -12,8 +12,6 @@ import { text, V2 } from '../../ui.js';
 import { config, emptyStats, members, sortedRewards, type MemberStats } from './store.js';
 import { levelInfo, randomInt } from './xp.js';
 
-export const LEVELS_COLOR = 0xf1c40f;
-
 /** Le membre peut-il gagner de l'XP dans ce salon ? (salon, salon parent et catégorie sont vérifiés) */
 function canEarn(member: GuildMember, channel: GuildBasedChannel): boolean {
   const c = config.get();
@@ -103,7 +101,6 @@ export function buildLevelUp(member: GuildMember, level: number, newRoles: strin
 
   const rewards = newRoles.length ? `\n-# 🎁 Récompense : ${newRoles.map((id) => `<@&${id}>`).join(', ')}` : '';
   const container = new ContainerBuilder()
-    .setAccentColor(LEVELS_COLOR)
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(text(`## ⬆️ Niveau ${level} !\n${message}${rewards}`))

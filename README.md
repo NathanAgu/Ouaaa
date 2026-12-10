@@ -6,7 +6,8 @@ Bot Discord (TypeScript / discord.js v14) pour **un seul serveur**, avec :
 - un **modmail** dont chaque ticket est un post dans un salon forum ;
 - des **anniversaires** annoncés automatiquement, avec un rôle du jour ;
 - des **niveaux** : XP gagnée en écrivant et en vocal, classement et rôles de récompense ;
-- des **statistiques** : messages, temps en vocal et réactions, salon par salon.
+- des **statistiques** : messages, temps en vocal et réactions, salon par salon ;
+- un abonnement **premium** simulé, qui débloque la personnalisation du profil du bot.
 
 ## Installation
 
@@ -23,7 +24,7 @@ npm run build && npm start
 1. [Discord Developer Portal](https://discord.com/developers/applications) → New Application → **Bot** → copier le token.
 2. Dans **Bot → Privileged Gateway Intents**, activer **Message Content Intent** (nécessaire pour transmettre les réponses du staff).
 3. Inviter le bot (OAuth2 → URL Generator) avec les scopes `bot` + `applications.commands` et les permissions :
-   **Gérer les salons**, **Gérer les rôles** (pour les permissions de salon), **Gérer les fils**, **Déplacer des membres**, **Voir les salons**, **Se connecter**, **Envoyer des messages**, **Envoyer des messages dans les fils**, **Intégrer des liens**, **Joindre des fichiers**, **Ajouter des réactions**, **Lire l'historique**.
+   **Changer le pseudo**, **Gérer les salons**, **Gérer les rôles** (pour les permissions de salon), **Gérer les fils**, **Déplacer des membres**, **Voir les salons**, **Se connecter**, **Envoyer des messages**, **Envoyer des messages dans les fils**, **Intégrer des liens**, **Joindre des fichiers**, **Ajouter des réactions**, **Lire l'historique**.
    (Ou plus simplement **Administrateur**.)
 
 Les commandes slash sont enregistrées automatiquement sur le serveur au démarrage.
@@ -130,6 +131,18 @@ Un sélecteur passe du résumé au détail complet d'une statistique (messages, 
 - Les salons que la personne qui utilise la commande ne voit pas sont regroupés sous « Salons privés ».
 - Le détail par jour est gardé 30 jours ; au-delà, seuls le total de l'année et le total général sont conservés. Les données sont écrites chaque minute et à l'arrêt du bot.
 
+## Premium
+
+`/premium` (permission « Gérer le serveur ») affiche les avantages et un bouton pour activer ou désactiver un abonnement serveur **simulé** : aucun paiement, et aucun lien avec la boutique Discord.
+
+| Avantage | Où le régler |
+| --- | --- |
+| 🎨 **Profil du bot** : pseudo, avatar, bannière et bio propres au serveur | `/config` → Profil du bot |
+
+- À la désactivation, le bot reprend son profil par défaut. Les réglages sont conservés et réappliqués à la réactivation.
+- Ce profil ne vaut que sur le serveur : en message privé (modmail), le bot garde son profil général.
+- Pour réserver une autre fonctionnalité au premium, vérifier `isPremium()` (`src/modules/premium/store.ts`). C'est aussi là que se brancherait la vraie boutique.
+
 ## Structure
 
 ```
@@ -176,6 +189,12 @@ src/
     view.ts             # panneau de statistiques
     commands.ts         # /stats
     config-section.ts   # section du panneau /config
+    index.ts            # branchement des événements
+  modules/premium/
+    store.ts            # abonnement simulé (isPremium), profil enregistré
+    profile.ts          # application du profil sur Discord, images
+    commands.ts         # /premium
+    config-section.ts   # section « Profil du bot » du panneau /config
     index.ts            # branchement des événements
 ```
 

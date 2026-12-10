@@ -29,12 +29,3 @@ export function levelInfo(xp: number): LevelInfo {
 }
 
 export const randomInt = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
-
-/** 1234567 → « 1 234 567 ». */
-export const formatNumber = (n: number) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
-
-/** Minutes → « 3 h 05 » / « 12 min ». */
-export function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
-}

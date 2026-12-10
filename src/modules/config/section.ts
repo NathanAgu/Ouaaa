@@ -3,11 +3,11 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChannelSelectMenuBuilder,
+  ChannelType,
   RoleSelectMenuBuilder,
   UserSelectMenuBuilder,
   type AnySelectMenuInteraction,
   type ButtonInteraction,
-  type ChannelType,
   type ContainerBuilder,
   type ModalBuilder,
   type ModalSubmitInteraction,
@@ -61,6 +61,16 @@ export function editable(section: string, action: string, title: string, descrip
     new ButtonBuilder().setCustomId(cfgId(section, action)).setLabel('Modifier').setEmoji('🖍️').setStyle(ButtonStyle.Secondary),
   );
 }
+
+/** Salons où un membre peut être actif (exclusions des niveaux et des statistiques). */
+export const TRACKED_CHANNEL_TYPES = [
+  ChannelType.GuildText,
+  ChannelType.GuildAnnouncement,
+  ChannelType.GuildVoice,
+  ChannelType.GuildStageVoice,
+  ChannelType.GuildForum,
+  ChannelType.GuildCategory,
+];
 
 type Selection = string | string[] | null;
 

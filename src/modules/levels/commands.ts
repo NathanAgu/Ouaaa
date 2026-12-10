@@ -11,7 +11,7 @@ import {
   type GuildMember,
   type User,
 } from 'discord.js';
-import { progressBar } from '../../format.js';
+import { formatDuration, formatNumber, progressBar } from '../../format.js';
 import {
   avatarHeader,
   buttonRow,
@@ -29,7 +29,7 @@ import {
 } from '../../ui.js';
 import { changeStats, rankOf, ranking } from './engine.js';
 import { config, emptyStats, members, sortedRewards } from './store.js';
-import { formatDuration, formatNumber, levelInfo, totalXpFor } from './xp.js';
+import { levelInfo, totalXpFor } from './xp.js';
 
 // 8 entrées × 3 composants + carte + navigation : sous la limite de 40 composants par message.
 const PAGE_SIZE = 8;

@@ -5,7 +5,8 @@ Bot Discord (TypeScript / discord.js v14) pour **un seul serveur**, avec :
 - des **salons vocaux temporaires** personnalisables ;
 - un **modmail** dont chaque ticket est un post dans un salon forum ;
 - des **anniversaires** annoncés automatiquement, avec un rôle du jour ;
-- des **niveaux** : XP gagnée en écrivant et en vocal, classement et rôles de récompense.
+- des **niveaux** : XP gagnée en écrivant et en vocal, classement et rôles de récompense ;
+- des **statistiques** : messages, temps en vocal et réactions, salon par salon.
 
 ## Installation
 
@@ -111,6 +112,24 @@ Le module est **désactivé par défaut** : active-le dans `/config`, où se rè
 - Les rôles de récompense doivent être placés **sous** le rôle du bot.
 - Les exclusions s'appliquent aux salons choisis, aux fils qu'ils contiennent et aux salons d'une catégorie exclue.
 
+## Statistiques
+
+Le bot compte les messages, le temps en vocal et les réactions de chaque membre **par salon**. La collecte est **active par défaut** ; `/config` permet de la couper, d'exclure des salons ou de tout effacer.
+
+| Commande | Effet |
+| --- | --- |
+| `/stats membre [membre]` | Activité d'un membre, salon par salon. |
+| `/stats salon [salon]` | Membres les plus actifs d'un salon. |
+| `/stats serveur` | Activité de tout le serveur, salon par salon. |
+
+Des boutons changent la période (7 jours, 30 jours, depuis le début) et ouvrent le détail complet d'une statistique.
+
+- **Réactions** : celles que le membre donne. Retirer une réaction la décompte.
+- **Vocal** : tout le temps passé dans un salon, même seul ou micro coupé, sauf le salon AFK et le hub. C'est différent de `/niveau`, qui ne compte que les minutes qui rapportent de l'XP.
+- Les fils comptent pour leur salon parent, et les salons vocaux temporaires sont regroupés, puisqu'ils sont supprimés une fois vides.
+- Les salons que la personne qui utilise la commande ne voit pas sont regroupés sous « Salons privés ».
+- Le détail par jour est gardé 30 jours ; au-delà, seul le total est conservé. Les données sont écrites chaque minute et à l'arrêt du bot.
+
 ## Structure
 
 ```
@@ -119,7 +138,7 @@ src/
   env.ts                # variables d'environnement (.env)
   storage.ts            # stockage JSON persistant (dossier data/)
   ui.ts                 # composants réutilisables : panneaux, messages, formulaires, pagination…
-  format.ts             # mise en forme de texte : variables, pluriels, barre de progression
+  format.ts             # mise en forme de texte : variables, pluriels, nombres, durées…
   modules/config/
     section.ts          # contrat d'une section du panneau + contrôles réutilisables
     index.ts            # commande /config, accueil et navigation
@@ -149,6 +168,13 @@ src/
     xp.ts               # formules de niveau et formatage
     engine.ts           # gains d'XP (messages, vocal), récompenses, annonces, classement
     commands.ts         # /niveau, /classement et /niveaux-admin
+    config-section.ts   # section du panneau /config
+    index.ts            # branchement des événements
+  modules/stats/
+    store.ts            # config, compteurs par membre, salon et jour
+    tracker.ts          # collecte : messages, réactions, sessions vocales
+    view.ts             # panneau de statistiques
+    commands.ts         # /stats
     config-section.ts   # section du panneau /config
     index.ts            # branchement des événements
 ```

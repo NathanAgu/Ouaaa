@@ -4,6 +4,7 @@ import * as birthday from './modules/birthday/index.js';
 import { createConfigModule, type ConfigSection } from './modules/config/index.js';
 import * as levels from './modules/levels/index.js';
 import * as modmail from './modules/modmail/index.js';
+import * as stats from './modules/stats/index.js';
 import * as tempVoice from './modules/tempvoice/index.js';
 
 interface BotModule {
@@ -15,7 +16,7 @@ interface BotModule {
   setup(client: Client): void;
 }
 
-const features: BotModule[] = [tempVoice, modmail, birthday, levels];
+const features: BotModule[] = [tempVoice, modmail, birthday, levels, stats];
 const modules: BotModule[] = [...features, createConfigModule(features.flatMap((m) => m.configSection ?? []))];
 
 const client = new Client({

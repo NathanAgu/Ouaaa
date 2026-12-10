@@ -20,6 +20,7 @@ import {
   roleSelect,
   selected,
   toggle,
+  TRACKED_CHANNEL_TYPES,
   type ConfigSection,
 } from '../config/section.js';
 import { syncAllRewards } from './engine.js';
@@ -123,21 +124,7 @@ export const configSection: ConfigSection = {
       )
       .addTextDisplayComponents(label('Exclusions', 'Salons/catégories et rôles qui ne rapportent pas d’XP.'))
       .addActionRowComponents(
-        channelSelect(
-          ID,
-          'ignored',
-          [
-            ChannelType.GuildText,
-            ChannelType.GuildAnnouncement,
-            ChannelType.GuildVoice,
-            ChannelType.GuildStageVoice,
-            ChannelType.GuildForum,
-            ChannelType.GuildCategory,
-          ],
-          c.ignoredChannelIds,
-          'Aucun salon exclu',
-          MAX_SELECTED,
-        ),
+        channelSelect(ID, 'ignored', TRACKED_CHANNEL_TYPES, c.ignoredChannelIds, 'Aucun salon exclu', MAX_SELECTED),
       )
       .addActionRowComponents(roleSelect(ID, 'noXpRoles', c.noXpRoleIds, 'Aucun rôle exclu', MAX_SELECTED))
       .addSectionComponents(

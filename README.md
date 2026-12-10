@@ -33,8 +33,10 @@ Les commandes slash sont enregistrées automatiquement sur le serveur au démarr
 
 `/config` (permission « Gérer le serveur ») ouvre un panneau, visible par toi seul, qui regroupe la configuration de **tous les modules** :
 
-- l'accueil liste chaque module avec son état et un bouton **Configurer** ;
-- chaque module se règle directement depuis le panneau : sélecteurs de salon et de rôle (vider la sélection désactive), interrupteurs verts/gris, et boutons **Modifier** qui ouvrent un formulaire pour les textes ;
+- l'accueil affiche l'état de chaque module ;
+- un **sélecteur**, en bas de chaque page, mène à l'accueil ou à n'importe quel module ;
+- à côté du titre d'un module, un bouton verrouillé indique s'il est **Activé** (vert) ou **Désactivé** (rouge) ;
+- chaque module se règle directement depuis le panneau : sélecteurs de salon et de rôle (vider la sélection désactive), interrupteurs (✅ activé, ✖️ désactivé), boutons 🖍️ qui ouvrent un formulaire, 🗑️ pour retirer ou réinitialiser ;
 - les boutons ➕ créent automatiquement le hub vocal ou le forum modmail s'ils n'existent pas encore.
 
 C'est le **seul** endroit où se règlent les modules : les autres commandes ne servent qu'à les utiliser.

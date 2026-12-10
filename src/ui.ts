@@ -18,6 +18,7 @@ import {
   type Collection,
   type GuildMember,
   type Interaction,
+  type MessageActionRowComponentBuilder,
   type MessageMentionOptions,
   type User,
 } from 'discord.js';
@@ -110,15 +111,15 @@ export interface ConfirmOptions {
   detail?: string;
   confirmId: string;
   cancelId: string;
-  confirmLabel?: string;
+  confirmEmoji?: string;
 }
 
 /** Demande de confirmation avant une action irréversible. */
-export const confirm = ({ message, detail, confirmId, cancelId, confirmLabel = 'Confirmer' }: ConfirmOptions) =>
+export const confirm = ({ message, detail, confirmId, cancelId, confirmEmoji = '✅' }: ConfirmOptions) =>
   warning(message, detail).addActionRowComponents(
     new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId(confirmId).setLabel(confirmLabel).setStyle(ButtonStyle.Danger),
-      new ButtonBuilder().setCustomId(cancelId).setLabel('Annuler').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(confirmId).setEmoji(confirmEmoji).setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(cancelId).setEmoji('✖️').setStyle(ButtonStyle.Secondary),
     ),
   );
 
@@ -155,7 +156,7 @@ export function textInput({ id, label, value, max, description, paragraph = fals
 // Envoi
 // ---------------------------------------------------------------------------
 
-type TopLevelComponent = ContainerBuilder | TextDisplayBuilder;
+type TopLevelComponent = ContainerBuilder | TextDisplayBuilder | ActionRowBuilder<MessageActionRowComponentBuilder>;
 
 /** Options d'un message V2 sans mention : `i.editReply(v2(success('…')))`. */
 export const v2 = (...components: TopLevelComponent[]) => ({ components, flags: V2, allowedMentions: NO_MENTIONS }) as const;

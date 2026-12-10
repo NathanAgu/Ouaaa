@@ -1,14 +1,15 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ModalBuilder } from 'discord.js';
+import { ButtonStyle, ChannelType, ModalBuilder } from 'discord.js';
 import { plural } from '../../format.js';
-import { error, panel, separator, success, textInput } from '../../ui.js';
+import { buttonRow, error, separator, success, textInput } from '../../ui.js';
 import {
-  cfgId,
   channelSelect,
   editable,
   field,
+  iconButton,
   label,
   MAX_SELECTED,
   roleSelect,
+  sectionPanel,
   selected,
   toggle,
   userSelect,
@@ -25,32 +26,31 @@ export const configSection: ConfigSection = {
   name: 'Modmail',
   description: 'Les membres contactent le staff en écrivant au bot. Chaque conversation a son post dans le forum.',
 
+  active: () => config.get().forumChannelId !== null,
+
   summary() {
     const c = config.get();
-    return c.forumChannelId ? `✅ Actif · forum <#${c.forumChannelId}>` : '⏸️ Désactivé';
+    return c.forumChannelId ? `✅ Activé · forum <#${c.forumChannelId}>` : '❌ Désactivé';
   },
 
   render() {
     const c = config.get();
-    const container = panel({ title: '📨 Modmail', description: this.description })
-      .addTextDisplayComponents(
+    const container = sectionPanel(this);
+    if (c.forumChannelId) {
+      container.addTextDisplayComponents(
         label('Forum des tickets', 'Les tags 🟢 Ouvert et 🔴 Fermé y sont créés si besoin. Vide la sélection pour désactiver.'),
-      )
-      .addActionRowComponents(channelSelect(ID, 'forum', [ChannelType.GuildForum], c.forumChannelId, 'Choisir le forum…'));
-
-    if (!c.forumChannelId) {
-      container.addActionRowComponents(
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder()
-            .setCustomId(cfgId(ID, 'create-forum'))
-            .setLabel('Créer un forum privé')
-            .setEmoji('➕')
-            .setStyle(ButtonStyle.Primary),
+      );
+    } else {
+      container.addSectionComponents(
+        buttonRow(
+          label('Forum des tickets', 'Chaque ticket y aura son post. Choisis-le, ou ➕ pour créer un forum privé.'),
+          iconButton(ID, 'create-forum', '➕', ButtonStyle.Primary),
         ),
       );
     }
 
     return container
+      .addActionRowComponents(channelSelect(ID, 'forum', [ChannelType.GuildForum], c.forumChannelId, 'Choisir le forum…'))
       .addTextDisplayComponents(label('Rôle mentionné', 'Notifié à chaque nouveau ticket.'))
       .addActionRowComponents(roleSelect(ID, 'role', c.pingRoleId, 'Aucun rôle'))
       .addTextDisplayComponents(label('Utilisateurs bloqués', 'Leurs MP sont ignorés.'))

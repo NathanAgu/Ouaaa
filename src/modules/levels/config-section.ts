@@ -1,6 +1,5 @@
 import {
   ActionRowBuilder,
-  ButtonBuilder,
   ButtonStyle,
   ChannelType,
   LabelBuilder,
@@ -9,15 +8,17 @@ import {
   StringSelectMenuBuilder,
 } from 'discord.js';
 import { plural } from '../../format.js';
-import { buttonRow, error, panel, separator, success, textInput } from '../../ui.js';
+import { buttonRow, error, separator, success, textInput } from '../../ui.js';
 import {
   cfgId,
   channelSelect,
   editable,
   field,
+  iconButton,
   label,
   MAX_SELECTED,
   roleSelect,
+  sectionPanel,
   selected,
   toggle,
   TRACKED_CHANNEL_TYPES,
@@ -48,19 +49,21 @@ export const configSection: ConfigSection = {
   name: 'Niveaux',
   description: 'De l’XP pour les messages et le temps en vocal, des rôles à débloquer en montant de niveau.',
 
+  active: () => config.get().enabled,
+
   summary() {
     const c = config.get();
-    if (!c.enabled) return '⏸️ Désactivé';
+    if (!c.enabled) return '❌ Désactivé';
     const ranked = Object.values(members.get()).filter((s) => s.xp > 0).length;
     const rewards = Object.keys(c.rewards).length;
-    return `✅ Actif · ${plural(ranked, 'membre classé')} · ${plural(rewards, 'récompense')}`;
+    return `✅ Activé · ${plural(ranked, 'membre classé')} · ${plural(rewards, 'récompense')}`;
   },
 
   render() {
     const c = config.get();
     const rewards = sortedRewards();
 
-    const container = panel({ title: '⭐ Niveaux', description: this.description })
+    const container = sectionPanel(this)
       .addSectionComponents(
         toggle(ID, 'enabled', 'Gain d’XP', 'Les données sont conservées quand le module est désactivé.', c.enabled),
         editable(
@@ -70,9 +73,6 @@ export const configSection: ConfigSection = {
           `💬 ${c.messageXpMin}-${c.messageXpMax} XP par message (toutes les ${c.cooldown} s max) · ` +
             `🎙️ ${c.voiceXp ? `${c.voiceXp} XP par minute en vocal` : 'pas d’XP en vocal'}`,
         ),
-      )
-      .addSeparatorComponents(separator())
-      .addSectionComponents(
         toggle(ID, 'announce', 'Annoncer les passages de niveau', 'Message avec l’avatar du membre et ses nouveaux rôles.', c.announce),
         editable(ID, 'message', 'Message d’annonce', `« ${c.message.slice(0, 80)} »`),
       )
@@ -92,12 +92,7 @@ export const configSection: ConfigSection = {
             (rewards.length
               ? rewards.map((r) => `\`Niv. ${String(r.level).padStart(3)}\` <@&${r.roleId}>`).join('\n')
               : '-# Aucune. Les rôles doivent être placés sous celui du bot.'),
-          new ButtonBuilder()
-            .setCustomId(cfgId(ID, 'rewardAdd'))
-            .setLabel('Ajouter')
-            .setEmoji('➕')
-            .setStyle(ButtonStyle.Success)
-            .setDisabled(rewards.length >= MAX_REWARDS),
+          iconButton(ID, 'rewardAdd', '➕', ButtonStyle.Primary).setDisabled(rewards.length >= MAX_REWARDS),
         ),
       );
 
@@ -130,7 +125,7 @@ export const configSection: ConfigSection = {
       .addSectionComponents(
         buttonRow(
           label('Réinitialiser le classement', 'Remet l’XP de tous les membres à zéro (irréversible).'),
-          new ButtonBuilder().setCustomId(cfgId(ID, 'reset')).setLabel('Réinitialiser').setEmoji('🗑️').setStyle(ButtonStyle.Danger),
+          iconButton(ID, 'reset', '🗑️', ButtonStyle.Danger),
         ),
       );
 

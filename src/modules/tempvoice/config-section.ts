@@ -1,6 +1,6 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ModalBuilder } from 'discord.js';
-import { error, panel, separator, success, textInput } from '../../ui.js';
-import { cfgId, channelSelect, editable, field, label, selected, toggle, type ConfigSection } from '../config/section.js';
+import { ButtonStyle, ChannelType, ModalBuilder } from 'discord.js';
+import { buttonRow, error, separator, success, textInput } from '../../ui.js';
+import { channelSelect, editable, field, iconButton, label, sectionPanel, selected, toggle, type ConfigSection } from '../config/section.js';
 import { createCategory, createHub } from './commands.js';
 import { config } from './store.js';
 
@@ -12,30 +12,31 @@ export const configSection: ConfigSection = {
   name: 'Salons vocaux temporaires',
   description: 'Chaque membre qui rejoint le hub obtient son propre salon, supprimé une fois vide.',
 
+  active: () => config.get().hubChannelId !== null,
+
   summary() {
     const c = config.get();
-    return c.hubChannelId ? `✅ Actif · hub <#${c.hubChannelId}>` : '⏸️ Désactivé';
+    return c.hubChannelId ? `✅ Activé · hub <#${c.hubChannelId}>` : '❌ Désactivé';
   },
 
   render() {
     const c = config.get();
-    const container = panel({ title: '🔊 Salons vocaux temporaires', description: this.description })
-      .addTextDisplayComponents(label('Salon hub', 'Rejoindre ce salon crée un salon vocal. Vide la sélection pour désactiver le module.'))
-      .addActionRowComponents(channelSelect(ID, 'hub', [ChannelType.GuildVoice], c.hubChannelId, 'Choisir le salon hub…'));
-
-    if (!c.hubChannelId) {
-      container.addActionRowComponents(
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder()
-            .setCustomId(cfgId(ID, 'create-hub'))
-            .setLabel('Créer une catégorie et un hub')
-            .setEmoji('➕')
-            .setStyle(ButtonStyle.Primary),
+    const container = sectionPanel(this);
+    if (c.hubChannelId) {
+      container.addTextDisplayComponents(
+        label('Salon hub', 'Rejoindre ce salon crée un salon vocal. Vide la sélection pour désactiver le module.'),
+      );
+    } else {
+      container.addSectionComponents(
+        buttonRow(
+          label('Salon hub', 'Rejoindre ce salon crée un salon vocal. Choisis-le, ou ➕ pour créer une catégorie et un hub.'),
+          iconButton(ID, 'create-hub', '➕', ButtonStyle.Primary),
         ),
       );
     }
 
     return container
+      .addActionRowComponents(channelSelect(ID, 'hub', [ChannelType.GuildVoice], c.hubChannelId, 'Choisir le salon hub…'))
       .addTextDisplayComponents(label('Catégorie', 'Où créer les salons. Sans sélection : la catégorie du hub.'))
       .addActionRowComponents(channelSelect(ID, 'category', [ChannelType.GuildCategory], c.categoryId, 'Catégorie du hub'))
       .addSeparatorComponents(separator())

@@ -4,15 +4,15 @@ import {
   ButtonStyle,
   ChannelSelectMenuBuilder,
   ChannelType,
+  ContainerBuilder,
   RoleSelectMenuBuilder,
   UserSelectMenuBuilder,
   type AnySelectMenuInteraction,
   type ButtonInteraction,
-  type ContainerBuilder,
   type ModalBuilder,
   type ModalSubmitInteraction,
 } from 'discord.js';
-import { buttonRow, text } from '../../ui.js';
+import { buttonRow, separator, text } from '../../ui.js';
 
 export type ConfigInteraction =
   | ButtonInteraction<'cached'>
@@ -28,6 +28,8 @@ export interface ConfigSection {
   emoji: string;
   name: string;
   description: string;
+  /** Le module fonctionne-t-il actuellement ? */
+  active(): boolean;
   /** Ligne d'état affichée sur l'accueil. */
   summary(): string;
   /** Vue détaillée du module, avec ses contrôles. */
@@ -40,26 +42,41 @@ export interface ConfigSection {
 
 export const cfgId = (section: string, action: string) => `cfg:${section}:${action}`;
 
+/** Bouton d'action du panneau : un emoji sans libellé, donc toujours à côté d'un texte qui l'explique. */
+export const iconButton = (section: string, action: string, emoji: string, style = ButtonStyle.Secondary) =>
+  new ButtonBuilder().setCustomId(cfgId(section, action)).setEmoji(emoji).setStyle(style);
+
+/** Début de la page d'un module : partie titre commune, avec son état à droite (bouton verrouillé, le seul avec un libellé). */
+export function sectionPanel(section: ConfigSection): ContainerBuilder {
+  const active = section.active();
+  return new ContainerBuilder()
+    .addSectionComponents(
+      buttonRow(
+        `## ${section.emoji} ${section.name}\n${section.description}`,
+        new ButtonBuilder()
+          .setCustomId(cfgId(section.id, 'status'))
+          .setLabel(active ? 'Activé' : 'Désactivé')
+          .setStyle(active ? ButtonStyle.Success : ButtonStyle.Danger)
+          .setDisabled(true),
+      ),
+    )
+    .addSeparatorComponents(separator());
+}
+
 /** Titre + explication d'un réglage. */
 export const label = (title: string, description: string) => text(`**${title}**\n-# ${description}`);
 
-/** Interrupteur : texte à gauche, bouton vert (activé) ou gris (désactivé) à droite. */
+/** Interrupteur : texte à gauche, bouton ✅ vert (activé) ou ✖️ rouge (désactivé) à droite. */
 export function toggle(section: string, action: string, title: string, description: string, enabled: boolean) {
   return buttonRow(
     label(title, description),
-    new ButtonBuilder()
-      .setCustomId(cfgId(section, action))
-      .setLabel(enabled ? 'Activé' : 'Désactivé')
-      .setStyle(enabled ? ButtonStyle.Success : ButtonStyle.Secondary),
+    iconButton(section, action, enabled ? '✅' : '✖️', enabled ? ButtonStyle.Success : ButtonStyle.Danger),
   );
 }
 
-/** Réglage modifiable via une modale : texte à gauche, bouton « Modifier » à droite. */
+/** Réglage modifiable via une modale : texte à gauche, bouton 🖍️ à droite. */
 export function editable(section: string, action: string, title: string, description: string) {
-  return buttonRow(
-    label(title, description),
-    new ButtonBuilder().setCustomId(cfgId(section, action)).setLabel('Modifier').setEmoji('🖍️').setStyle(ButtonStyle.Secondary),
-  );
+  return buttonRow(label(title, description), iconButton(section, action, '🖍️'));
 }
 
 /** Salons où un membre peut être actif (exclusions des niveaux et des statistiques). */

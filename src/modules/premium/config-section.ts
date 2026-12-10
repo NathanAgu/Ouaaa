@@ -1,6 +1,4 @@
 import {
-  ActionRowBuilder,
-  ButtonBuilder,
   ButtonStyle,
   FileUploadBuilder,
   LabelBuilder,
@@ -9,16 +7,16 @@ import {
   SectionBuilder,
   ThumbnailBuilder,
 } from 'discord.js';
-import { error, info, panel, separator, success, text, textInput } from '../../ui.js';
-import { cfgId, editable, field, type ConfigSection } from '../config/section.js';
+import { buttonRow, error, info, separator, success, text, textInput } from '../../ui.js';
+import { editable, field, iconButton, label, sectionPanel, type ConfigSection } from '../config/section.js';
 import { downloadImage, profileFailure, updateProfile, type ProfileChanges } from './profile.js';
 import { isCustomized, isPremium, profile } from './store.js';
 
 const ID = 'profile';
 
-const imageInput = (id: string, label: string) =>
+const imageInput = (id: string, title: string) =>
   new LabelBuilder()
-    .setLabel(label)
+    .setLabel(title)
     .setDescription('PNG, JPG ou GIF, 10 Mo max. Laisse vide pour ne rien changer.')
     .setFileUploadComponent(new FileUploadBuilder().setCustomId(id).setMinValues(0).setMaxValues(1).setRequired(false));
 
@@ -28,13 +26,15 @@ export const configSection: ConfigSection = {
   name: 'Profil du bot',
   description: 'Le pseudo, l’avatar, la bannière et la bio du bot, rien que pour ce serveur.',
 
+  active: () => isPremium(),
+
   summary() {
     if (!isPremium()) return '💎 Réservé au premium';
-    return isCustomized() ? '✅ Profil personnalisé' : 'Profil par défaut';
+    return isCustomized() ? '✅ Activé · profil personnalisé' : '✅ Activé · profil par défaut';
   },
 
   render() {
-    const container = panel({ title: '🎨 Profil du bot', description: this.description });
+    const container = sectionPanel(this);
     if (!isPremium()) {
       return container.addTextDisplayComponents(
         text('💎 **Fonctionnalité premium**\n-# Active l’abonnement avec `/premium` pour personnaliser le profil.'),
@@ -59,13 +59,12 @@ export const configSection: ConfigSection = {
       .addSeparatorComponents(separator())
       .addSectionComponents(editable(ID, 'edit', 'Personnaliser', 'Un pseudo ou une bio vide reprend la valeur par défaut.'));
 
-    const remove = (action: string, label: string) =>
-      new ButtonBuilder().setCustomId(cfgId(ID, action)).setLabel(label).setEmoji('🗑️').setStyle(ButtonStyle.Secondary);
-    const buttons = [
-      ...(avatar ? [remove('remove-avatar', 'Retirer l’avatar')] : []),
-      ...(banner ? [remove('remove-banner', 'Retirer la bannière')] : []),
-    ];
-    if (buttons.length) container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons));
+    const reset = (action: string, title: string) =>
+      container.addSectionComponents(
+        buttonRow(label(title, 'Retire l’image et reprend celle par défaut.'), iconButton(ID, action, '🗑️', ButtonStyle.Danger)),
+      );
+    if (avatar) reset('remove-avatar', 'Avatar personnalisé');
+    if (banner) reset('remove-banner', 'Bannière personnalisée');
     return container;
   },
 

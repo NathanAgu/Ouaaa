@@ -250,7 +250,7 @@ function memberView(channel: VoiceChannel, member: GuildMember, status: MemberSt
           .setCustomId(`tv:member-permit:${id}`)
           .setLabel('Autoriser')
           .setEmoji('✅')
-          .setStyle(ButtonStyle.Success)
+          .setStyle(ButtonStyle.Primary)
           .setDisabled(status === 'rejected'),
     new ButtonBuilder()
       .setCustomId(`tv:member-kick:${id}`)

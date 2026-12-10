@@ -1,11 +1,10 @@
 import {
   ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
   Events,
   GatewayIntentBits,
   PermissionFlagsBits as F,
   SlashCommandBuilder,
+  StringSelectMenuBuilder,
   type Client,
   type ContainerBuilder,
   type ModalMessageModalSubmitInteraction,
@@ -13,10 +12,12 @@ import {
   type Partials,
 } from 'discord.js';
 import { env } from '../../env.js';
-import { buttonRow, ephemeral, error, panel, separator, v2 } from '../../ui.js';
+import { ephemeral, error, panel, text, v2 } from '../../ui.js';
 import type { ConfigInteraction, ConfigSection } from './section.js';
 
 export type { ConfigSection } from './section.js';
+
+const HOME = 'home';
 
 /** Module « panneau de configuration » : regroupe les sections fournies par les autres modules. */
 export function createConfigModule(sections: ConfigSection[]) {
@@ -27,32 +28,40 @@ export function createConfigModule(sections: ConfigSection[]) {
       .setDefaultMemberPermissions(F.ManageGuild),
   ];
 
-  function home(): ContainerBuilder {
-    const container = panel({ title: '⚙️ Configuration', description: 'Tous les réglages du bot, module par module.' });
-
-    for (const s of sections) {
-      container.addSectionComponents(
-        buttonRow(
-          `${s.emoji} **${s.name}**\n-# ${s.summary()}`,
-          new ButtonBuilder().setCustomId(`cfg:nav:${s.id}`).setLabel('Configurer').setEmoji('⚙️').setStyle(ButtonStyle.Secondary),
-        ),
-      );
-    }
-    return container;
+  /** Sélecteur de page, sous le panneau. `current` est l'id du module affiché, ou HOME. */
+  function navigation(current: string) {
+    const menu = new StringSelectMenuBuilder()
+      // Un ID par page : Discord ne garde pas l'ancien choix affiché en changeant de page.
+      .setCustomId(`cfg:goto:${current}`)
+      .setPlaceholder('Choisis un module…');
+    if (current !== HOME) menu.addOptions({ label: 'Accueil', value: HOME, emoji: '🏠' });
+    menu.addOptions(
+      sections.map((s) => ({
+        label: s.name,
+        value: s.id,
+        emoji: s.emoji,
+        description: s.active() ? 'Activé' : 'Désactivé',
+        default: s.id === current,
+      })),
+    );
+    return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
   }
 
-  function sectionView(s: ConfigSection): ContainerBuilder {
-    return s
-      .render()
-      .addSeparatorComponents(separator())
-      .addActionRowComponents(
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder().setCustomId('cfg:home').setLabel('Retour').setEmoji('⬅️').setStyle(ButtonStyle.Secondary),
-        ),
-      );
-  }
+  /** Accueil : l'état de chaque module. */
+  const home = () =>
+    panel({ title: '⚙️ Configuration', description: 'Choisis le module à régler dans la liste ci-dessous.' }).addTextDisplayComponents(
+      text(sections.map((s) => `${s.emoji} **${s.name}**\n-# ${s.summary()}`).join('\n')),
+    );
 
-  const view = (container: ContainerBuilder, feedback?: ContainerBuilder | void) => v2(...(feedback ? [feedback, container] : [container]));
+  /**
+   * Page complète : message de retour éventuel, panneau, navigation. Discord accepte 40 composants
+   * par message : la navigation et un message de retour en prennent 4, il en reste 36 par module.
+   */
+  const page = (section?: ConfigSection, feedback?: ContainerBuilder | void) => [
+    ...(feedback ? [feedback] : []),
+    section ? section.render() : home(),
+    navigation(section?.id ?? HOME),
+  ];
 
   async function handleComponent(i: ConfigInteraction): Promise<void> {
     if (!i.memberPermissions.has(F.ManageGuild)) {
@@ -67,11 +76,14 @@ export function createConfigModule(sections: ConfigSection[]) {
     const message = i as Exclude<ConfigInteraction, ModalSubmitInteraction<'cached'>> | ModalMessageModalSubmitInteraction<'cached'>;
 
     const [, target, action] = i.customId.split(':');
-    if (target === 'home') return void (await message.update(view(home())));
+    // Navigation : le sélecteur (goto), ou un bouton menant à une page (nav).
+    if (target === 'goto' || target === 'nav') {
+      const id = i.isStringSelectMenu() ? i.values[0] : action;
+      return void (await message.update(v2(...page(sections.find((s) => s.id === id)))));
+    }
 
-    const section = sections.find((s) => s.id === (target === 'nav' ? action : target));
-    if (!section) return void (await message.update(view(home(), error('Module inconnu.'))));
-    if (target === 'nav' || !action) return void (await message.update(view(sectionView(section))));
+    const section = sections.find((s) => s.id === target);
+    if (!section || !action) return void (await message.update(v2(...page(section))));
 
     // Un bouton lié à une modale l'ouvre ; sa soumission revient ici avec la même action.
     const modal = section.modals?.[action];
@@ -86,7 +98,7 @@ export function createConfigModule(sections: ConfigSection[]) {
       console.error(`[config] ${section.id}:${action} :`, err);
       feedback = error(`Échec : ${err instanceof Error ? err.message : 'erreur inconnue'}.`, 'Vérifie les permissions du bot.');
     }
-    await i.editReply(view(sectionView(section), feedback));
+    await i.editReply(v2(...page(section, feedback)));
   }
 
   function setup(client: Client): void {
@@ -94,7 +106,7 @@ export function createConfigModule(sections: ConfigSection[]) {
       if (!interaction.inCachedGuild() || interaction.guildId !== env.guildId) return;
       try {
         if (interaction.isChatInputCommand() && interaction.commandName === 'config') {
-          await interaction.reply(ephemeral(home()));
+          await interaction.reply(ephemeral(...page()));
         } else if (
           (interaction.isButton() || interaction.isAnySelectMenu() || interaction.isModalSubmit()) &&
           interaction.customId.startsWith('cfg:')

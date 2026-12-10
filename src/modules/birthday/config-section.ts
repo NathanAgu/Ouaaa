@@ -1,7 +1,7 @@
 import { ChannelType, ModalBuilder } from 'discord.js';
 import { plural } from '../../format.js';
-import { error, panel, separator, success, textInput } from '../../ui.js';
-import { channelSelect, editable, field, label, roleSelect, selected, toggle, type ConfigSection } from '../config/section.js';
+import { error, separator, success, textInput } from '../../ui.js';
+import { channelSelect, editable, field, label, roleSelect, sectionPanel, selected, toggle, type ConfigSection } from '../config/section.js';
 import { isValidTimezone } from './dates.js';
 import { birthdays, config } from './store.js';
 
@@ -13,17 +13,19 @@ export const configSection: ConfigSection = {
   name: 'Anniversaires',
   description: 'Un message pour chaque anniversaire, et un rôle à porter toute la journée.',
 
+  active: () => config.get().channelId !== null,
+
   summary() {
     const c = config.get();
     const count = Object.keys(birthdays.get()).length;
     return c.channelId
-      ? `✅ Actif · <#${c.channelId}> à ${c.hour}h · ${plural(count, 'date enregistrée')}`
-      : '⏸️ Désactivé';
+      ? `✅ Activé · <#${c.channelId}> à ${c.hour}h · ${plural(count, 'date enregistrée')}`
+      : '❌ Désactivé';
   },
 
   render() {
     const c = config.get();
-    return panel({ title: '🎂 Anniversaires', description: this.description })
+    return sectionPanel(this)
       .addTextDisplayComponents(label('Salon des annonces', 'Vide la sélection pour désactiver les annonces.'))
       .addActionRowComponents(
         channelSelect(ID, 'channel', [ChannelType.GuildText, ChannelType.GuildAnnouncement], c.channelId, 'Choisir le salon…'),

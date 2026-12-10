@@ -35,23 +35,36 @@ export interface PanelOptions {
 /** Container commençant par la partie titre commune : titre, description, séparateur. */
 export function panel({ title, description }: PanelOptions): ContainerBuilder {
   return new ContainerBuilder()
-    .addTextDisplayComponents(text(`# ${title}\n${description}`))
+    .addTextDisplayComponents(text(`## ${title}\n${description}`))
     .addSeparatorComponents(separator());
 }
 
-/** Message court (confirmation, erreur…) dans un container. */
-export function notice(content: string): ContainerBuilder {
-  return new ContainerBuilder().addTextDisplayComponents(text(content));
+/** Message d'état : emoji, texte, puis détail facultatif en petit texte gris. */
+const status = (emoji: string, color: number) => (message: string, detail?: string) =>
+  new ContainerBuilder()
+    .setAccentColor(color)
+    .addTextDisplayComponents(text(`${emoji} ${message}${detail ? `\n-# ${detail}` : ''}`));
+
+/** L'action demandée a été effectuée. */
+export const success = status('✅', 5763719);
+
+/** L'action a échoué ou a été refusée. */
+export const error = status('❌', 15548997);
+
+/** L'action n'a pas pu se faire pour l'instant, sans que ce soit une erreur. */
+export const warning = status('⚠️', 16705372);
+
+/** Information neutre : rien à faire, état actuel, étape en cours. */
+export const info = status('ℹ️', 5793266);
+
+/** Options pour une réponse éphémère : `i.reply(ephemeralNotice(error('…')))`. */
+export function ephemeralNotice(container: ContainerBuilder) {
+  return { components: [container], flags: EPHEMERAL_V2, allowedMentions: NO_MENTIONS } as const;
 }
 
-/** Options pour une réponse éphémère contenant une notice. */
-export function ephemeralNotice(content: string) {
-  return { components: [notice(content)], flags: EPHEMERAL_V2, allowedMentions: NO_MENTIONS } as const;
-}
-
-/** Options pour éditer une réponse (après defer) avec une notice. */
-export function editNotice(content: string) {
-  return { components: [notice(content)], flags: V2, allowedMentions: NO_MENTIONS } as const;
+/** Options pour éditer une réponse (après defer) : `i.editReply(editNotice(success('…')))`. */
+export function editNotice(container: ContainerBuilder) {
+  return { components: [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
 }
 
 // ---------------------------------------------------------------------------

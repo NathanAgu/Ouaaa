@@ -13,7 +13,7 @@ import {
   type GuildMember,
   type User,
 } from 'discord.js';
-import { ephemeralNotice, NO_MENTIONS, panel, separator, text, V2 } from '../../ui.js';
+import { editNotice, ephemeralNotice, error, info, NO_MENTIONS, panel, separator, success, text, V2 } from '../../ui.js';
 import { changeStats, rankOf, ranking } from './engine.js';
 import { config, emptyStats, members, sortedRewards } from './store.js';
 import { formatDuration, formatNumber, levelInfo, progressBar, totalXpFor } from './xp.js';
@@ -105,7 +105,7 @@ function levelHeader(who: GuildMember | User): SectionBuilder {
 
 async function showLevel(i: ChatInputCommandInteraction<'cached'>) {
   const user: User = i.options.getUser('membre') ?? i.user;
-  if (user.bot) return void (await i.reply(ephemeralNotice('🤷 Les bots ne gagnent pas d’XP.')));
+  if (user.bot) return void (await i.reply(ephemeralNotice(info('Les bots ne gagnent pas d’XP.'))));
 
   const member = i.options.getMember('membre') ?? (user.id === i.user.id ? i.member : null);
   const stats = members.get()[user.id] ?? emptyStats();
@@ -208,15 +208,15 @@ export async function handleButton(i: ButtonInteraction<'cached'>): Promise<void
 async function admin(i: ChatInputCommandInteraction<'cached'>) {
   const sub = i.options.getSubcommand();
   const user = i.options.getUser('membre', true);
-  if (user.bot) return void (await i.reply(ephemeralNotice('❌ Les bots ne gagnent pas d’XP.')));
+  if (user.bot) return void (await i.reply(ephemeralNotice(error('Les bots ne gagnent pas d’XP.'))));
 
   const member = i.options.getMember('membre');
   if (!member) {
-    if (sub !== 'reinitialiser') return void (await i.reply(ephemeralNotice('❌ Ce membre n’est pas sur le serveur.')));
+    if (sub !== 'reinitialiser') return void (await i.reply(ephemeralNotice(error('Ce membre n’est pas sur le serveur.'))));
     members.update((all) => {
       delete all[user.id];
     });
-    return void (await i.reply(ephemeralNotice(`🗑️ Les statistiques de ${user} ont été supprimées.`)));
+    return void (await i.reply(ephemeralNotice(success(`Les statistiques de ${user} ont été supprimées.`))));
   }
 
   await i.deferReply({ flags: MessageFlags.Ephemeral });
@@ -242,12 +242,5 @@ async function admin(i: ChatInputCommandInteraction<'cached'>) {
   }
 
   const xp = members.get()[member.id]?.xp ?? 0;
-  await i.editReply({
-    components: [
-      new ContainerBuilder()
-        .addTextDisplayComponents(text(`✅ ${member} est maintenant **niveau ${level}** (${formatNumber(xp)} XP).`)),
-    ],
-    flags: V2,
-    allowedMentions: NO_MENTIONS,
-  });
+  await i.editReply(editNotice(success(`${member} est maintenant **niveau ${level}** (${formatNumber(xp)} XP).`)));
 }

@@ -1,6 +1,6 @@
 import { Events, GatewayIntentBits, type Client, type Partials } from 'discord.js';
 import { env } from '../../env.js';
-import { editNotice, ephemeralNotice } from '../../ui.js';
+import { editNotice, ephemeralNotice, error } from '../../ui.js';
 import { tick } from './announce.js';
 import { commandNames, commands, handleCommand } from './commands.js';
 
@@ -28,7 +28,7 @@ export function setup(client: Client): void {
       await handleCommand(interaction);
     } catch (err) {
       console.error('[birthday] interaction :', err);
-      const content = '❌ Une erreur est survenue.';
+      const content = error('Une erreur est survenue.');
       if (interaction.deferred || interaction.replied) await interaction.editReply(editNotice(content)).catch(() => {});
       else await interaction.reply(ephemeralNotice(content)).catch(() => {});
     }

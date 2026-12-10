@@ -14,7 +14,7 @@ import {
   type Partials,
 } from 'discord.js';
 import { env } from '../../env.js';
-import { EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, panel, separator, text, V2 } from '../../ui.js';
+import { EPHEMERAL_V2, ephemeralNotice, error, NO_MENTIONS, panel, separator, text, V2 } from '../../ui.js';
 import type { ConfigInteraction, ConfigSection } from './section.js';
 
 export type { ConfigSection } from './section.js';
@@ -54,21 +54,21 @@ export function createConfigModule(sections: ConfigSection[]) {
       );
   }
 
-  const view = (container: ContainerBuilder, feedback?: string | void) =>
+  const view = (container: ContainerBuilder, feedback?: ContainerBuilder | void) =>
     ({
-      components: feedback ? [notice(feedback), container] : [container],
+      components: feedback ? [feedback, container] : [container],
       flags: V2,
       allowedMentions: NO_MENTIONS,
     }) as const;
 
   async function handleComponent(i: ConfigInteraction): Promise<void> {
     if (!i.memberPermissions.has(F.ManageGuild)) {
-      await i.reply(ephemeralNotice('❌ Il faut la permission « Gérer le serveur ».'));
+      await i.reply(ephemeralNotice(error('Il faut la permission « Gérer le serveur ».')));
       return;
     }
     // Une modale est toujours ouverte depuis le panneau ; sinon, le panneau n'existe plus.
     if (i.isModalSubmit() && !i.isFromMessage()) {
-      await i.reply(ephemeralNotice('❌ Ce panneau a expiré : relance `/config`.'));
+      await i.reply(ephemeralNotice(error('Ce panneau a expiré : relance `/config`.')));
       return;
     }
     const message = i as Exclude<ConfigInteraction, ModalSubmitInteraction<'cached'>> | ModalMessageModalSubmitInteraction<'cached'>;
@@ -77,7 +77,7 @@ export function createConfigModule(sections: ConfigSection[]) {
     if (target === 'home') return void (await message.update(view(home())));
 
     const section = sections.find((s) => s.id === (target === 'nav' ? action : target));
-    if (!section) return void (await message.update(view(home(), '❌ Module inconnu.')));
+    if (!section) return void (await message.update(view(home(), error('Module inconnu.'))));
     if (target === 'nav' || !action) return void (await message.update(view(sectionView(section))));
 
     // Un bouton lié à une modale l'ouvre ; sa soumission revient ici avec la même action.
@@ -86,12 +86,12 @@ export function createConfigModule(sections: ConfigSection[]) {
 
     // Les actions peuvent créer des salons, etc. : on accuse réception avant.
     await message.deferUpdate();
-    let feedback: string | void;
+    let feedback: ContainerBuilder | void;
     try {
       feedback = await section.handle(i, action);
     } catch (err) {
       console.error(`[config] ${section.id}:${action} :`, err);
-      feedback = `❌ Échec : ${err instanceof Error ? err.message : 'erreur inconnue'}.\n-# Vérifie les permissions du bot.`;
+      feedback = error(`Échec : ${err instanceof Error ? err.message : 'erreur inconnue'}.`, 'Vérifie les permissions du bot.');
     }
     await i.editReply(view(sectionView(section), feedback));
   }

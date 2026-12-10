@@ -12,7 +12,7 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
-import { panel, separator, text } from '../../ui.js';
+import { error, panel, separator, success, text } from '../../ui.js';
 import { cfgId, channelSelect, editable, field, label, selected, toggle, type ConfigSection } from '../config/section.js';
 import { syncAllRewards } from './engine.js';
 import { config, members, sortedRewards } from './store.js';
@@ -35,7 +35,7 @@ function intIn(value: string, min: number, max: number): number | null {
 /** Les récompenses ont changé : on remet les rôles à jour en arrière-plan. */
 function resync(guild: Parameters<typeof syncAllRewards>[0]) {
   syncAllRewards(guild).catch((err) => console.error('[levels] synchronisation des rôles :', err));
-  return '\n-# Les rôles des membres sont en cours de mise à jour.';
+  return 'Les rôles des membres sont en cours de mise à jour.';
 }
 
 export const configSection: ConfigSection = {
@@ -214,7 +214,7 @@ export const configSection: ConfigSection = {
 
       case 'stack':
         config.update((c) => (c.stackRewards = !c.stackRewards));
-        return `✅ ${config.get().stackRewards ? 'Les récompenses se cumulent.' : 'Seule la plus haute récompense est gardée.'}${resync(i.guild)}`;
+        return success(config.get().stackRewards ? 'Les récompenses se cumulent.' : 'Seule la plus haute récompense est gardée.', resync(i.guild));
 
       case 'gains': {
         const min = intIn(field(i, 'min'), 0, 1000);
@@ -222,29 +222,29 @@ export const configSection: ConfigSection = {
         const cooldown = intIn(field(i, 'cooldown'), 0, 3600);
         const voice = intIn(field(i, 'voice'), 0, 1000);
         if (min === null || max === null || cooldown === null || voice === null) {
-          return '❌ Valeurs invalides : XP entre 0 et 1000, délai entre 0 et 3600 secondes.';
+          return error('Valeurs invalides : XP entre 0 et 1000, délai entre 0 et 3600 secondes.');
         }
-        if (min > max) return '❌ Le minimum doit être inférieur ou égal au maximum.';
+        if (min > max) return error('Le minimum doit être inférieur ou égal au maximum.');
         config.update((c) => {
           c.messageXpMin = min;
           c.messageXpMax = max;
           c.cooldown = cooldown;
           c.voiceXp = voice;
         });
-        return '✅ Gains mis à jour.';
+        return success('Gains mis à jour.');
       }
 
       case 'message': {
         const message = field(i, 'message');
-        if (!message) return '❌ Le message ne peut pas être vide.';
+        if (!message) return error('Le message ne peut pas être vide.');
         config.update((c) => (c.message = message));
-        return '✅ Message mis à jour.';
+        return success('Message mis à jour.');
       }
 
       case 'channel': {
         const [channelId] = selected(i);
         config.update((c) => (c.announceChannelId = channelId ?? null));
-        return channelId ? `✅ Les passages de niveau seront annoncés dans <#${channelId}>.` : '✅ Annonces dans le salon de l’activité.';
+        return success(channelId ? `Les passages de niveau seront annoncés dans <#${channelId}>.` : 'Annonces dans le salon de l’activité.');
       }
 
       case 'ignored':
@@ -259,21 +259,21 @@ export const configSection: ConfigSection = {
         if (!i.isModalSubmit()) return;
         const level = intIn(field(i, 'level'), 1, 500);
         const role = i.fields.getSelectedRoles('role', true).first();
-        if (level === null) return '❌ Le niveau doit être un nombre entre 1 et 500.';
-        if (!role) return '❌ Choisis un rôle.';
+        if (level === null) return error('Le niveau doit être un nombre entre 1 et 500.');
+        if (!role) return error('Choisis un rôle.');
         const guildRole = i.guild.roles.cache.get(role.id);
         if (!guildRole || guildRole.managed || guildRole.id === i.guild.id) {
-          return '❌ Ce rôle ne peut pas être attribué (rôle d’intégration ou @everyone).';
+          return error('Ce rôle ne peut pas être attribué (rôle d’intégration ou @everyone).');
         }
         const me = i.guild.members.me;
         if (me && guildRole.position >= me.roles.highest.position) {
-          return `❌ ${guildRole} est au-dessus du rôle du bot : déplace-le plus bas dans la liste des rôles.`;
+          return error(`${guildRole} est au-dessus du rôle du bot : déplace-le plus bas dans la liste des rôles.`);
         }
         if (!(String(level) in config.get().rewards) && Object.keys(config.get().rewards).length >= MAX_REWARDS) {
-          return `❌ ${MAX_REWARDS} récompenses maximum.`;
+          return error(`${MAX_REWARDS} récompenses maximum.`);
         }
         config.update((c) => (c.rewards[String(level)] = role.id));
-        return `✅ ${guildRole} sera donné au niveau ${level}.${resync(i.guild)}`;
+        return success(`${guildRole} sera donné au niveau ${level}.`, resync(i.guild));
       }
 
       case 'rewardRemove': {
@@ -282,17 +282,17 @@ export const configSection: ConfigSection = {
         config.update((c) => {
           delete c.rewards[level];
         });
-        return `🗑️ Récompense du niveau ${level} retirée.${resync(i.guild)}`;
+        return success(`Récompense du niveau ${level} retirée.`, resync(i.guild));
       }
 
       case 'reset': {
         if (field(i, 'confirm').toUpperCase() !== RESET_WORD && field(i, 'confirm').toUpperCase() !== 'REINITIALISER') {
-          return '❌ Confirmation incorrecte : rien n’a été effacé.';
+          return error('Confirmation incorrecte : rien n’a été effacé.');
         }
         members.update((all) => {
           for (const id of Object.keys(all)) delete all[id];
         });
-        return '🗑️ Le classement a été réinitialisé.';
+        return success('Le classement a été réinitialisé.');
       }
     }
   },

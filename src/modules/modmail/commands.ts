@@ -9,7 +9,7 @@ import {
   type Guild,
   type GuildForumTag,
 } from 'discord.js';
-import { editNotice, ephemeralNotice } from '../../ui.js';
+import { editNotice, ephemeralNotice, error, info, success } from '../../ui.js';
 import { config } from './store.js';
 import { closeTicket, getForum, getOrCreateTicket, isOpen, isTicket, sendStaffMessage } from './tickets.js';
 
@@ -64,7 +64,7 @@ export async function handleCommand(i: ChatInputCommandInteraction<'cached'>): P
 
 export async function handleCloseButton(i: ButtonInteraction<'cached'>): Promise<void> {
   if (!i.memberPermissions.has(F.ManageThreads)) {
-    return void (await i.reply(ephemeral('❌ Tu n’as pas la permission de fermer ce ticket.')));
+    return void (await i.reply(ephemeral(error('Tu n’as pas la permission de fermer ce ticket.'))));
   }
   return close(i);
 }
@@ -124,26 +124,26 @@ export async function useForum(forum: ForumChannel): Promise<void> {
 async function close(i: ChatInputCommandInteraction<'cached'> | ButtonInteraction<'cached'>, reason?: string) {
   const thread = i.channel;
   if (!thread?.isThread() || !isTicket(thread)) {
-    return void (await i.reply(ephemeral('❌ Cette commande s’utilise dans un ticket modmail.')));
+    return void (await i.reply(ephemeral(error('Cette commande s’utilise dans un ticket modmail.'))));
   }
-  if (!isOpen(thread)) return void (await i.reply(ephemeral('ℹ️ Ce ticket est déjà fermé.')));
-  await i.reply(ephemeral('🔒 Fermeture du ticket…'));
+  if (!isOpen(thread)) return void (await i.reply(ephemeral(info('Ce ticket est déjà fermé.'))));
+  await i.reply(ephemeral(info('Fermeture du ticket…')));
   await closeTicket(thread, reason);
 }
 
 async function contact(i: ChatInputCommandInteraction<'cached'>) {
   const user = i.options.getUser('membre', true);
   const content = i.options.getString('message', true);
-  if (user.bot) return void (await i.reply(ephemeral('❌ Impossible de contacter un bot.')));
-  if (!getForum(i.guild)) return void (await i.reply(ephemeral('❌ Le modmail n’est pas configuré (`/config`).')));
+  if (user.bot) return void (await i.reply(ephemeral(error('Impossible de contacter un bot.'))));
+  if (!getForum(i.guild)) return void (await i.reply(ephemeral(error('Le modmail n’est pas configuré (`/config`).'))));
 
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   const { thread } = await getOrCreateTicket(i.guild, user);
   try {
     await sendStaffMessage(thread, i.member, user, content);
-    await i.editReply(editNotice(`✅ Message envoyé à ${user}.\n-# Conversation : ${thread}`));
+    await i.editReply(editNotice(success(`Message envoyé à ${user}.`, `Conversation : ${thread}`)));
   } catch {
-    await i.editReply(editNotice(`❌ Impossible d’envoyer le MP (MP probablement fermés).\n-# Ticket : ${thread}`));
+    await i.editReply(editNotice(error(`Impossible d’envoyer le MP à ${user}.`, `Ses MP sont probablement fermés · Ticket : ${thread}`)));
   }
 }
 
@@ -152,5 +152,5 @@ async function block(i: ChatInputCommandInteraction<'cached'>, blocked: boolean)
   config.update((c) => {
     c.blocked = blocked ? [...new Set([...c.blocked, user.id])] : c.blocked.filter((id) => id !== user.id);
   });
-  await i.reply(ephemeral(blocked ? `⛔ ${user} ne peut plus utiliser le modmail.` : `✅ ${user} peut de nouveau utiliser le modmail.`));
+  await i.reply(ephemeral(success(blocked ? `${user} ne peut plus utiliser le modmail.` : `${user} peut de nouveau utiliser le modmail.`)));
 }

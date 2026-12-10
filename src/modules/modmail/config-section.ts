@@ -7,7 +7,7 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
-import { panel, separator } from '../../ui.js';
+import { error, panel, separator, success } from '../../ui.js';
 import {
   cfgId,
   channelSelect,
@@ -98,29 +98,29 @@ export const configSection: ConfigSection = {
         const [forumId] = selected(i);
         if (!forumId) {
           config.update((c) => (c.forumChannelId = null));
-          return '⏸️ Modmail désactivé.';
+          return success('Modmail désactivé.');
         }
         const forum = i.guild.channels.cache.get(forumId);
-        if (forum?.type !== ChannelType.GuildForum) return '❌ Ce salon n’est pas un forum.';
+        if (forum?.type !== ChannelType.GuildForum) return error('Ce salon n’est pas un forum.');
         await useForum(forum);
-        return `✅ Les tickets seront créés dans ${forum}.`;
+        return success(`Les tickets seront créés dans ${forum}.`);
       }
       case 'create-forum': {
         const forum = await createForum(i.guild);
         await useForum(forum);
-        return `✅ Forum créé : ${forum}. Il est privé : donne l’accès à ton équipe dans ses permissions.`;
+        return success(`Forum créé : ${forum}.`, 'Il est privé : donne l’accès à ton équipe dans ses permissions.');
       }
       case 'role': {
         const [roleId] = selected(i);
         config.update((c) => (c.pingRoleId = roleId ?? null));
-        return roleId ? `✅ <@&${roleId}> sera mentionné à chaque ticket.` : '✅ Plus aucun rôle mentionné.';
+        return success(roleId ? `<@&${roleId}> sera mentionné à chaque ticket.` : 'Plus aucun rôle mentionné.');
       }
       case 'blocked': {
         // Le menu n'affiche que les 25 premiers : ceux au-delà sont conservés.
         const hidden = config.get().blocked.slice(25);
         const ids = [...new Set([...selected(i), ...hidden])].filter((id) => id !== i.client.user.id);
         config.update((c) => (c.blocked = ids));
-        return `✅ ${ids.length} utilisateur${ids.length > 1 ? 's' : ''} bloqué${ids.length > 1 ? 's' : ''}.`;
+        return success(`${ids.length} utilisateur${ids.length > 1 ? 's' : ''} bloqué${ids.length > 1 ? 's' : ''}.`);
       }
       case 'anonymous':
         config.update((c) => (c.anonymous = !c.anonymous));
@@ -128,13 +128,13 @@ export const configSection: ConfigSection = {
       case 'messages': {
         const greeting = field(i, 'greeting');
         const close = field(i, 'close');
-        if (!greeting || !close) return '❌ Les messages ne peuvent pas être vides.';
+        if (!greeting || !close) return error('Les messages ne peuvent pas être vides.');
         config.update((c) => {
           c.greeting = greeting;
           c.closeMessage = close;
           c.notePrefix = field(i, 'prefix');
         });
-        return '✅ Messages enregistrés.';
+        return success('Messages enregistrés.');
       }
     }
   },

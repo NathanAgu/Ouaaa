@@ -7,7 +7,7 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
-import { panel, separator } from '../../ui.js';
+import { error, panel, separator, success } from '../../ui.js';
 import { cfgId, channelSelect, editable, field, label, selected, toggle, type ConfigSection } from '../config/section.js';
 import { createCategory, createHub } from './commands.js';
 import { config } from './store.js';
@@ -94,7 +94,7 @@ export const configSection: ConfigSection = {
       case 'hub': {
         const [hubId] = selected(i);
         config.update((c) => (c.hubChannelId = hubId ?? null));
-        return hubId ? `✅ Hub défini : <#${hubId}>.` : '⏸️ Module désactivé.';
+        return hubId ? success(`Hub défini : <#${hubId}>.`) : success('Module désactivé.');
       }
       case 'create-hub': {
         const category = await createCategory(i.guild);
@@ -103,29 +103,29 @@ export const configSection: ConfigSection = {
           c.hubChannelId = hub.id;
           c.categoryId = category.id;
         });
-        return `✅ Hub créé : ${hub}.`;
+        return success(`Hub créé : ${hub}.`);
       }
       case 'category': {
         const [categoryId] = selected(i);
         config.update((c) => (c.categoryId = categoryId ?? null));
-        return categoryId ? `✅ Les salons seront créés dans <#${categoryId}>.` : '✅ Les salons seront créés dans la catégorie du hub.';
+        return success(categoryId ? `Les salons seront créés dans <#${categoryId}>.` : 'Les salons seront créés dans la catégorie du hub.');
       }
       case 'defaults': {
         const name = field(i, 'name');
         const limit = Number(field(i, 'limit'));
         const rawBitrate = field(i, 'bitrate');
         const bitrate = rawBitrate ? Number(rawBitrate) : null;
-        if (!name) return '❌ Le nom ne peut pas être vide.';
-        if (!Number.isInteger(limit) || limit < 0 || limit > 99) return '❌ La limite doit être un nombre entre 0 et 99.';
+        if (!name) return error('Le nom ne peut pas être vide.');
+        if (!Number.isInteger(limit) || limit < 0 || limit > 99) return error('La limite doit être un nombre entre 0 et 99.');
         if (bitrate !== null && (!Number.isInteger(bitrate) || bitrate < 8 || bitrate > 384)) {
-          return '❌ Le bitrate doit être entre 8 et 384 kbps (ou vide).';
+          return error('Le bitrate doit être entre 8 et 384 kbps (ou vide).');
         }
         config.update((c) => {
           c.nameTemplate = name;
           c.defaultLimit = limit;
           c.bitrate = bitrate;
         });
-        return '✅ Réglages par défaut enregistrés.';
+        return success('Réglages par défaut enregistrés.');
       }
       case 'panel':
         config.update((c) => (c.sendPanel = !c.sendPanel));

@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
-import { panel, separator } from '../../ui.js';
+import { error, panel, separator, success } from '../../ui.js';
 import { channelSelect, editable, field, label, roleSelect, selected, toggle, type ConfigSection } from '../config/section.js';
 import { isValidTimezone } from './dates.js';
 import { birthdays, config } from './store.js';
@@ -59,29 +59,29 @@ export const configSection: ConfigSection = {
       case 'channel': {
         const [channelId] = selected(i);
         config.update((c) => (c.channelId = channelId ?? null));
-        return channelId ? `✅ Les anniversaires seront annoncés dans <#${channelId}>.` : '⏸️ Annonces désactivées.';
+        return success(channelId ? `Les anniversaires seront annoncés dans <#${channelId}>.` : 'Annonces désactivées.');
       }
       case 'role': {
         const [roleId] = selected(i);
         if (roleId && i.guild.roles.cache.get(roleId)?.managed) {
-          return '❌ Ce rôle est géré par une intégration et ne peut pas être attribué.';
+          return error('Ce rôle est géré par une intégration et ne peut pas être attribué.');
         }
         config.update((c) => (c.roleId = roleId ?? null));
-        return roleId ? `✅ Rôle du jour : <@&${roleId}>.` : '✅ Plus de rôle d’anniversaire.';
+        return roleId ? success(`Rôle du jour : <@&${roleId}>.`) : success('Plus de rôle d’anniversaire.');
       }
       case 'schedule': {
         const hour = Number(field(i, 'hour'));
         const timezone = field(i, 'timezone');
         const message = field(i, 'message');
-        if (!Number.isInteger(hour) || hour < 0 || hour > 23) return '❌ L’heure doit être un nombre entre 0 et 23.';
-        if (!isValidTimezone(timezone)) return `❌ Fuseau horaire inconnu : \`${timezone}\` (ex : \`Europe/Paris\`, \`UTC\`).`;
-        if (!message) return '❌ Le message ne peut pas être vide.';
+        if (!Number.isInteger(hour) || hour < 0 || hour > 23) return error('L’heure doit être un nombre entre 0 et 23.');
+        if (!isValidTimezone(timezone)) return error(`Fuseau horaire inconnu : \`${timezone}\` (ex : \`Europe/Paris\`, \`UTC\`).`);
+        if (!message) return error('Le message ne peut pas être vide.');
         config.update((c) => {
           c.hour = hour;
           c.timezone = timezone;
           c.message = message;
         });
-        return '✅ Annonces mises à jour.';
+        return success('Annonces mises à jour.');
       }
       case 'age':
         config.update((c) => (c.showAge = !c.showAge));

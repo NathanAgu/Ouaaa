@@ -19,7 +19,19 @@ import {
   type ModalSubmitInteraction,
   type VoiceChannel,
 } from 'discord.js';
-import { editNotice, EPHEMERAL_V2, ephemeralNotice, NO_MENTIONS, notice, separator, text, V2 } from '../../ui.js';
+import {
+  editNotice,
+  EPHEMERAL_V2,
+  ephemeralNotice,
+  error,
+  info,
+  NO_MENTIONS,
+  separator,
+  success,
+  text,
+  V2,
+  warning,
+} from '../../ui.js';
 import {
   getTempChannel,
   isHidden,
@@ -69,15 +81,15 @@ async function defer(i: ComponentInteraction): Promise<void> {
   else await i.deferReply({ flags: MessageFlags.Ephemeral });
 }
 
-async function done(i: ComponentInteraction, content: string): Promise<void> {
-  await i.editReply(editNotice(content));
+async function done(i: ComponentInteraction, container: ContainerBuilder): Promise<void> {
+  await i.editReply(editNotice(container));
 }
 
 export async function handleComponent(i: ComponentInteraction): Promise<void> {
   const [, action, channelId, targetId] = i.customId.split(':');
   const channel = getTempChannel(i.guild, channelId);
   if (!action || !channel) {
-    await i.reply(ephemeral("❌ Ce salon temporaire n'existe plus."));
+    await i.reply(ephemeral(error("Ce salon temporaire n'existe plus.")));
     return;
   }
 
@@ -95,7 +107,7 @@ export async function handleComponent(i: ComponentInteraction): Promise<void> {
 
     // Le reste est réservé au propriétaire ou à un modérateur.
     if (!ctx.isOwner && !ctx.isStaff) {
-      await i.reply(ephemeral('❌ Seul le propriétaire du salon peut faire ça.'));
+      await i.reply(ephemeral(error('Seul le propriétaire du salon peut faire ça.')));
       return;
     }
 
@@ -123,7 +135,7 @@ export async function handleComponent(i: ComponentInteraction): Promise<void> {
     }
   } catch (err) {
     console.error(`[tempvoice] action "${action}" :`, err);
-    const content = '❌ Une erreur est survenue. Vérifie que le bot a bien les permissions nécessaires.';
+    const content = error('Une erreur est survenue.', 'Vérifie que le bot a bien les permissions nécessaires.');
     if (i.deferred || i.replied) await i.editReply(editNotice(content)).catch(() => {});
     else await i.reply(ephemeral(content)).catch(() => {});
   }
@@ -165,27 +177,27 @@ async function applySettings(i: ModalSubmitInteraction<'cached'>, { channel, isO
   const name = i.fields.getTextInputValue('name').trim();
   const rawLimit = i.fields.getTextInputValue('limit').trim();
   const limit = Number(rawLimit);
-  if (!name) return void (await i.reply(ephemeral('❌ Le nom ne peut pas être vide.')));
+  if (!name) return void (await i.reply(ephemeral(error('Le nom ne peut pas être vide.'))));
   if (!/^\d+$/.test(rawLimit) || limit > 99) {
-    return void (await i.reply(ephemeral('❌ La limite doit être un nombre entre 0 et 99.')));
+    return void (await i.reply(ephemeral(error('La limite doit être un nombre entre 0 et 99.'))));
   }
 
   await defer(i);
-  const results: string[] = [];
+  const results: ContainerBuilder[] = [];
 
   if (name !== channel.name) {
     const wait = renameWait(channel.id);
     if (wait) {
-      results.push(`⏳ Discord limite les renommages à 2 toutes les 10 min : réessaie dans ${minutes(wait)} min.`);
+      results.push(warning(`Discord limite les renommages à 2 toutes les 10 min.`, `Réessaie dans ${minutes(wait)} min.`));
     } else {
       try {
         await channel.setName(name);
         renames.get(channel.id)!.push(Date.now());
         if (isOwner) savePrefs(ownerId, (p) => (p.name = name));
-        results.push(`✏️ Salon renommé en **${name}**.`);
+        results.push(success(`Salon renommé en **${name}**.`));
       } catch (err) {
         if (!(err instanceof RateLimitError)) throw err;
-        results.push(`⏳ Discord bloque temporairement le renommage : réessaie dans ${minutes(err.timeToReset)} min.`);
+        results.push(warning(`Discord bloque temporairement le renommage.`, `Réessaie dans ${minutes(err.timeToReset)} min.`));
       }
     }
   }
@@ -193,10 +205,11 @@ async function applySettings(i: ModalSubmitInteraction<'cached'>, { channel, isO
   if (limit !== channel.userLimit) {
     await channel.setUserLimit(limit);
     if (isOwner) savePrefs(ownerId, (p) => (p.limit = limit));
-    results.push(limit === 0 ? '👥 Limite de membres retirée.' : `👥 Limite fixée à **${limit}** membres.`);
+    results.push(success(limit === 0 ? 'Limite de membres retirée.' : `Limite fixée à **${limit}** membres.`));
   }
 
-  await done(i, results.join('\n') || 'ℹ️ Aucun changement.');
+  if (!results.length) results.push(info('Aucun changement.'));
+  await i.editReply({ components: results, flags: V2, allowedMentions: NO_MENTIONS });
 }
 
 // ---------------------------------------------------------------------------
@@ -208,7 +221,7 @@ async function toggleLock(i: ComponentInteraction, { channel, isOwner, ownerId }
   const locked = !isLocked(channel);
   await setLocked(channel, locked, ownerId);
   if (isOwner) savePrefs(ownerId, (p) => (p.locked = locked));
-  await done(i, locked ? '🔒 Salon verrouillé : seules les personnes autorisées peuvent rejoindre.' : '🔓 Salon déverrouillé.');
+  await done(i, locked ? success('Salon verrouillé.', 'Seules les personnes autorisées peuvent rejoindre.') : success('Salon déverrouillé.'));
 }
 
 async function toggleHide(i: ComponentInteraction, { channel, isOwner, ownerId }: Ctx) {
@@ -216,7 +229,7 @@ async function toggleHide(i: ComponentInteraction, { channel, isOwner, ownerId }
   const hidden = !isHidden(channel);
   await setHidden(channel, hidden, ownerId);
   if (isOwner) savePrefs(ownerId, (p) => (p.hidden = hidden));
-  await done(i, hidden ? '🙈 Salon masqué pour les personnes non autorisées.' : '👁️ Salon de nouveau visible.');
+  await done(i, success(hidden ? 'Salon masqué pour les personnes non autorisées.' : 'Salon de nouveau visible.'));
 }
 
 // ---------------------------------------------------------------------------
@@ -251,7 +264,7 @@ async function showMemberPicker(i: ButtonInteraction<'cached'>, { channel }: Ctx
 }
 
 /** Fiche d'un membre : statut actuel et boutons d'action. */
-function memberView(channel: VoiceChannel, member: GuildMember, status: MemberStatus, result?: string) {
+function memberView(channel: VoiceChannel, member: GuildMember, status: MemberStatus, result?: ContainerBuilder) {
   const present = isInChannel(channel, member.id);
   const id = `${channel.id}:${member.id}`;
   const statusLine = {
@@ -280,9 +293,7 @@ function memberView(channel: VoiceChannel, member: GuildMember, status: MemberSt
       : new ButtonBuilder().setCustomId(`tv:member-reject:${id}`).setLabel('Bloquer').setEmoji('⛔').setStyle(ButtonStyle.Danger),
   );
 
-  const container = new ContainerBuilder();
-  if (result) container.addTextDisplayComponents(text(result)).addSeparatorComponents(separator());
-  container
+  const container = new ContainerBuilder()
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(
@@ -295,7 +306,7 @@ function memberView(channel: VoiceChannel, member: GuildMember, status: MemberSt
     .addTextDisplayComponents(text('-# Gérer quelqu’un d’autre :'))
     .addActionRowComponents(memberSelectRow(channel.id));
 
-  return { components: [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
+  return { components: result ? [result, container] : [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
 }
 
 async function selectMember(i: AnySelectMenuInteraction<'cached'>, { channel, ownerId }: Ctx) {
@@ -303,17 +314,17 @@ async function selectMember(i: AnySelectMenuInteraction<'cached'>, { channel, ow
   const member = i.isUserSelectMenu() ? i.members.get(userId) : undefined;
   const user = i.isUserSelectMenu() ? i.users.get(userId) : undefined;
 
-  const error = (content: string) =>
+  const fail = (message: string) =>
     i.update({
-      components: [notice(content), new ContainerBuilder().addActionRowComponents(memberSelectRow(channel.id))],
+      components: [error(message), new ContainerBuilder().addActionRowComponents(memberSelectRow(channel.id))],
       flags: V2,
       allowedMentions: NO_MENTIONS,
     });
 
-  if (!member || !('displayAvatarURL' in member)) return void (await error('❌ Ce membre n’est pas sur le serveur.'));
-  if (user?.bot) return void (await error('❌ Impossible de gérer un bot.'));
-  if (userId === ownerId) return void (await error('❌ C’est le propriétaire du salon.'));
-  if (userId === i.user.id) return void (await error('❌ Tu ne peux pas te gérer toi-même.'));
+  if (!member || !('displayAvatarURL' in member)) return void (await fail('Ce membre n’est pas sur le serveur.'));
+  if (user?.bot) return void (await fail('Impossible de gérer un bot.'));
+  if (userId === ownerId) return void (await fail('C’est le propriétaire du salon.'));
+  if (userId === i.user.id) return void (await fail('Tu ne peux pas te gérer toi-même.'));
 
   await i.update(memberView(channel, member, memberStatus(channel, userId)));
 }
@@ -326,16 +337,16 @@ async function memberAction(
 ) {
   const member = targetId ? await i.guild.members.fetch(targetId).catch(() => null) : null;
   if (!member) {
-    return void (await i.update({ components: [notice('❌ Ce membre n’est plus sur le serveur.')], flags: V2 }));
+    return void (await i.update({ components: [error('Ce membre n’est plus sur le serveur.')], flags: V2 }));
   }
   if (member.id === ownerId) {
-    return void (await i.update({ components: [notice('❌ C’est le propriétaire du salon.')], flags: V2 }));
+    return void (await i.update({ components: [error('C’est le propriétaire du salon.')], flags: V2 }));
   }
   await i.deferUpdate();
 
   const remember = (fn: Parameters<typeof savePrefs>[1]) => isOwner && savePrefs(ownerId, fn);
   let status = memberStatus(channel, member.id);
-  let result: string;
+  let result: ContainerBuilder;
 
   switch (action) {
     case 'member-permit':
@@ -345,7 +356,7 @@ async function memberAction(
         p.rejected = removeFromList(p.rejected, [member.id]);
       });
       status = 'permitted';
-      result = `✅ ${member} peut maintenant voir et rejoindre le salon.`;
+      result = success(`${member} peut maintenant voir et rejoindre le salon.`);
       break;
     case 'member-unpermit':
     case 'member-unreject':
@@ -355,7 +366,7 @@ async function memberAction(
         p.rejected = removeFromList(p.rejected, [member.id]);
       });
       status = 'neutral';
-      result = action === 'member-unpermit' ? `➖ Accès spécial de ${member} retiré.` : `🔓 ${member} est débloqué.`;
+      result = success(action === 'member-unpermit' ? `Accès spécial de ${member} retiré.` : `${member} est débloqué.`);
       break;
     case 'member-reject': {
       const wasPresent = isInChannel(channel, member.id);
@@ -366,15 +377,15 @@ async function memberAction(
         p.permitted = removeFromList(p.permitted, [member.id]);
       });
       status = 'rejected';
-      result = `⛔ ${member} est bloqué${wasPresent ? ' et a été déconnecté' : ''}.`;
+      result = success(`${member} est bloqué${wasPresent ? ' et a été déconnecté' : ''}.`);
       break;
     }
     case 'member-kick':
       if (isInChannel(channel, member.id)) {
         await member.voice.disconnect('Expulsé du salon temporaire');
-        result = `👢 ${member} a été expulsé. Il pourra revenir sauf si le salon est verrouillé ou s’il est bloqué.`;
+        result = success(`${member} a été expulsé.`, 'Il pourra revenir sauf si le salon est verrouillé ou s’il est bloqué.');
       } else {
-        result = `🤷 ${member} n’est plus dans le salon.`;
+        result = warning(`${member} n’est plus dans le salon.`);
       }
       break;
     default:
@@ -395,21 +406,21 @@ async function transferOrClaim(i: ButtonInteraction<'cached'>, ctx: Ctx) {
   // Propriétaire absent : un membre présent peut revendiquer le salon.
   if (!isOwner && !isInChannel(channel, ownerId)) {
     if (!isInChannel(channel, i.user.id)) {
-      return void (await i.reply(ephemeral('❌ Tu dois être dans le salon pour le revendiquer.')));
+      return void (await i.reply(ephemeral(error('Tu dois être dans le salon pour le revendiquer.'))));
     }
     await defer(i);
     await setOwner(channel, i.member, false);
     schedulePanelRefresh(channel);
-    return done(i, '🙋 Le propriétaire est parti : tu es maintenant propriétaire du salon.');
+    return done(i, success('Le propriétaire est parti : tu es maintenant propriétaire du salon.'));
   }
 
   if (!isOwner && !isStaff) {
-    return void (await i.reply(ephemeral(`❌ Seul <@${ownerId}> peut transférer ce salon.`)));
+    return void (await i.reply(ephemeral(error(`Seul <@${ownerId}> peut transférer ce salon.`))));
   }
 
   const members = channel.members.filter((m) => m.id !== ownerId && !m.user.bot).first(25);
   if (!members.length) {
-    return void (await i.reply(ephemeral('🤷 Il n’y a personne d’autre dans le salon.')));
+    return void (await i.reply(ephemeral(warning('Il n’y a personne d’autre dans le salon.'))));
   }
 
   const menu = new StringSelectMenuBuilder()
@@ -433,8 +444,8 @@ async function transferOrClaim(i: ButtonInteraction<'cached'>, ctx: Ctx) {
 async function transfer(i: AnySelectMenuInteraction<'cached'>, { channel }: Ctx) {
   await defer(i);
   const member = await i.guild.members.fetch(i.values[0]!).catch(() => null);
-  if (!member || !isInChannel(channel, member.id)) return done(i, '❌ Ce membre n’est plus dans le salon.');
+  if (!member || !isInChannel(channel, member.id)) return done(i, error('Ce membre n’est plus dans le salon.'));
   await setOwner(channel, member, true);
   schedulePanelRefresh(channel);
-  await done(i, `👑 ${member} est maintenant propriétaire du salon.`);
+  await done(i, success(`${member} est maintenant propriétaire du salon.`));
 }

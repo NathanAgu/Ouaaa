@@ -1,6 +1,6 @@
 import { Events, GatewayIntentBits, type Client, type Partials } from 'discord.js';
 import { env } from '../../env.js';
-import { editNotice, ephemeralNotice } from '../../ui.js';
+import { editNotice, ephemeralNotice, error } from '../../ui.js';
 import { commandNames, commands, handleButton, handleCommand } from './commands.js';
 import { onMessage, voiceTick } from './engine.js';
 
@@ -31,7 +31,7 @@ export function setup(client: Client): void {
     } catch (err) {
       console.error('[levels] interaction :', err);
       if (!interaction.isRepliable()) return;
-      const content = '❌ Une erreur est survenue.';
+      const content = error('Une erreur est survenue.');
       if (interaction.deferred || interaction.replied) await interaction.editReply(editNotice(content)).catch(() => {});
       else await interaction.reply(ephemeralNotice(content)).catch(() => {});
     }

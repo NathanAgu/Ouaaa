@@ -18,16 +18,7 @@ import {
   type MessageCreateOptions,
   type User,
 } from 'discord.js';
-import {
-  attachmentLinks,
-  attachmentsToComponents,
-  MAX_TEXT,
-  NO_MENTIONS,
-  notice,
-  separator,
-  text,
-  V2,
-} from '../../ui.js';
+import { attachmentLinks, attachmentsToComponents, error, info, MAX_TEXT, NO_MENTIONS, separator, text, V2 } from '../../ui.js';
 import { config, tickets } from './store.js';
 
 // ---------------------------------------------------------------------------
@@ -103,8 +94,8 @@ async function sendRelay(target: Target, build: () => ContainerBuilder, attachme
 }
 
 /** Bandeau système (accueil, fermeture, réouverture…). */
-function systemMessage(content: string) {
-  return { components: [notice(content)], flags: V2, allowedMentions: NO_MENTIONS } as const;
+function systemMessage(container: ContainerBuilder) {
+  return { components: [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
 }
 
 function staffHeader(guild: Guild, staff: GuildMember | User): string {
@@ -208,8 +199,8 @@ function enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
 }
 
 /** Réponse en MP à l'utilisateur (erreurs, informations). */
-export function dmNotice(content: string) {
-  return { components: [notice(content)], flags: V2, allowedMentions: NO_MENTIONS } as const;
+export function dmNotice(container: ContainerBuilder) {
+  return { components: [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
 }
 
 /** DM d'un utilisateur → thread du ticket. */
@@ -217,12 +208,12 @@ export function relayFromUser(guild: Guild, message: Message): Promise<void> {
   return enqueue(message.author.id, async () => {
     const forum = getForum(guild);
     if (!forum) {
-      await message.reply(dmNotice('❌ Le modmail n’est pas disponible pour le moment.'));
+      await message.reply(dmNotice(error('Le modmail n’est pas disponible pour le moment.')));
       return;
     }
     const member = await guild.members.fetch(message.author.id).catch(() => null);
     if (!member) {
-      await message.reply(dmNotice(`❌ Tu dois être membre de **${guild.name}** pour contacter l’équipe.`));
+      await message.reply(dmNotice(error(`Tu dois être membre de **${guild.name}** pour contacter l’équipe.`)));
       return;
     }
 
@@ -234,7 +225,7 @@ export function relayFromUser(guild: Guild, message: Message): Promise<void> {
 
     if (created) {
       await message.author
-        .send(systemMessage(`## 📨 Ticket ouvert\n${config.get().greeting}`))
+        .send(systemMessage(info(`**Ticket ouvert**\n${config.get().greeting}`)))
         .catch(() => {});
     }
   });
@@ -253,7 +244,7 @@ export async function relayFromStaff(thread: AnyThreadChannel, message: Message<
   const ticket = tickets.get()[thread.id]!;
   const user = await message.client.users.fetch(ticket.userId).catch(() => null);
   if (!user) {
-    await message.reply(systemMessage('❌ Utilisateur introuvable.'));
+    await message.reply(systemMessage(error('Utilisateur introuvable.')));
     return;
   }
 
@@ -264,7 +255,7 @@ export async function relayFromStaff(thread: AnyThreadChannel, message: Message<
   } catch {
     await message.react('❌').catch(() => {});
     await message
-      .reply(systemMessage('❌ Impossible d’envoyer le message : l’utilisateur a probablement fermé ses MP.'))
+      .reply(systemMessage(error('Impossible d’envoyer le message.', 'L’utilisateur a probablement fermé ses MP.')))
       .catch(() => {});
   }
 }
@@ -309,13 +300,13 @@ export async function onThreadUpdate(oldThread: AnyThreadChannel, newThread: Any
     const reason = closeReasons.get(newThread.id);
     closeReasons.delete(newThread.id);
     const reasonLine = reason ? `\n> **Raison :** ${reason}` : '';
-    await user?.send(systemMessage(`## 🔒 Ticket fermé\n${config.get().closeMessage}${reasonLine}`)).catch(() => {});
-    await newThread.send(systemMessage(`🔒 **Ticket fermé**${reasonLine}`)).catch(() => {});
+    await user?.send(systemMessage(info(`**Ticket fermé**\n${config.get().closeMessage}${reasonLine}`))).catch(() => {});
+    await newThread.send(systemMessage(info(`**Ticket fermé**${reasonLine}`))).catch(() => {});
     await newThread.setArchived(true).catch(() => {});
   } else {
     await user
-      ?.send(systemMessage('## 🔓 Ticket rouvert\nL’équipe a rouvert ton ticket : tu peux continuer la conversation ici.'))
+      ?.send(systemMessage(info('**Ticket rouvert**\nL’équipe a rouvert ton ticket : tu peux continuer la conversation ici.')))
       .catch(() => {});
-    await newThread.send(systemMessage('🔓 **Ticket rouvert**')).catch(() => {});
+    await newThread.send(systemMessage(info('**Ticket rouvert**'))).catch(() => {});
   }
 }

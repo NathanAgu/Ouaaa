@@ -35,8 +35,8 @@ export interface ConfigSection {
   render(): ContainerBuilder;
   /** Actions qui ouvrent une modale (le bouton l'affiche, la soumission revient sur la même action). */
   modals?: Record<string, () => ModalBuilder>;
-  /** Applique une action ; renvoie un message de retour à afficher au-dessus de la vue. */
-  handle(i: ConfigInteraction, action: string): Promise<string | void>;
+  /** Applique une action ; renvoie un message de retour (success, error, warning) à afficher au-dessus de la vue. */
+  handle(i: ConfigInteraction, action: string): Promise<ContainerBuilder | void>;
 }
 
 export const cfgId = (section: string, action: string) => `cfg:${section}:${action}`;

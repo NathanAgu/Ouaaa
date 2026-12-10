@@ -1,5 +1,5 @@
 import { ChannelType, SlashCommandBuilder, type ChatInputCommandInteraction, type Guild } from 'discord.js';
-import { EPHEMERAL_V2, ephemeralNotice } from '../../ui.js';
+import { EPHEMERAL_V2, ephemeralNotice, error } from '../../ui.js';
 import { findOwnedChannel, getTempChannel } from './channels.js';
 import { buildPanel } from './panel.js';
 
@@ -15,7 +15,7 @@ export const commandNames = new Set(commands.map((c) => c.name));
 export async function handleCommand(i: ChatInputCommandInteraction<'cached'>): Promise<void> {
   const channel = getTempChannel(i.guild, i.member.voice.channelId) ?? findOwnedChannel(i.guild, i.user.id);
   if (!channel) {
-    return void (await i.reply(ephemeralNotice('❌ Tu n’es dans aucun salon vocal temporaire.')));
+    return void (await i.reply(ephemeralNotice(error('Tu n’es dans aucun salon vocal temporaire.'))));
   }
   await i.reply({ ...buildPanel(channel), flags: EPHEMERAL_V2 });
 }

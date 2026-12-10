@@ -2,6 +2,7 @@ import { Client, Events, type ApplicationCommandDataResolvable, type GatewayInte
 import { env } from './env.js';
 import * as birthday from './modules/birthday/index.js';
 import { createConfigModule, type ConfigSection } from './modules/config/index.js';
+import * as levels from './modules/levels/index.js';
 import * as modmail from './modules/modmail/index.js';
 import * as tempVoice from './modules/tempvoice/index.js';
 
@@ -14,7 +15,7 @@ interface BotModule {
   setup(client: Client): void;
 }
 
-const features: BotModule[] = [tempVoice, modmail, birthday];
+const features: BotModule[] = [tempVoice, modmail, birthday, levels];
 const modules: BotModule[] = [...features, createConfigModule(features.flatMap((m) => m.configSection ?? []))];
 
 const client = new Client({

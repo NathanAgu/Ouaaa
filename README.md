@@ -4,7 +4,8 @@ Bot Discord (TypeScript / discord.js v14) pour **un seul serveur**, avec :
 
 - des **salons vocaux temporaires** personnalisables ;
 - un **modmail** dont chaque ticket est un post dans un salon forum ;
-- des **anniversaires** annoncés automatiquement, avec un rôle du jour.
+- des **anniversaires** annoncés automatiquement, avec un rôle du jour ;
+- des **niveaux** : XP gagnée en écrivant et en vocal, classement et rôles de récompense.
 
 ## Installation
 
@@ -89,6 +90,27 @@ Chaque membre enregistre sa date ; le bot l'annonce chaque année à l'heure cho
 - Une seule annonce par membre et par an : changer sa date ne permet pas d'en obtenir une deuxième.
 - Le rôle d'anniversaire doit être placé **sous** le rôle du bot dans la liste des rôles.
 
+## Niveaux
+
+Les membres gagnent de l'XP en écrivant (une fois par délai configurable, 60 s par défaut) et en vocal (chaque minute, s'ils ne sont pas seuls, hors salon AFK et sans sourdine casque).
+Le module est **désactivé par défaut** : active-le dans `/config`, où se règlent aussi les gains, l'annonce, les récompenses et les exclusions.
+
+| Commande | Effet |
+| --- | --- |
+| `/niveau [membre]` | Carte de niveau : progression, rang, messages, temps en vocal, prochaine récompense. |
+| `/classement [page]` | Classement par XP, avec boutons de pagination. |
+
+| Commande admin (permission « Gérer le serveur ») | Effet |
+| --- | --- |
+| `/niveaux-admin ajouter` / `retirer <membre> <xp>` | Modifie l'XP d'un membre. |
+| `/niveaux-admin definir <membre> <niveau>` | Place un membre au début d'un niveau. |
+| `/niveaux-admin reinitialiser <membre>` | Remet ses statistiques à zéro. |
+
+- Passer du niveau *n* au suivant demande `5n² + 50n + 100` XP (100, 155, 220, 295…).
+- **Récompenses** : un rôle par niveau. En mode cumul, les membres gardent tous les rôles débloqués ; sinon, seul le plus haut est conservé. Modifier les récompenses met à jour les rôles des membres classés.
+- Les rôles de récompense doivent être placés **sous** le rôle du bot.
+- Les exclusions s'appliquent aux salons choisis, aux fils qu'ils contiennent et aux salons d'une catégorie exclue.
+
 ## Structure
 
 ```
@@ -119,6 +141,13 @@ src/
     dates.ts            # calculs de dates et de fuseau horaire
     announce.ts         # vérification chaque minute, annonce et rôle du jour
     commands.ts         # /anniversaire et /anniversaire-admin
+    config-section.ts   # section du panneau /config
+    index.ts            # branchement des événements
+  modules/levels/
+    store.ts            # config, statistiques des membres
+    xp.ts               # formules de niveau et formatage
+    engine.ts           # gains d'XP (messages, vocal), récompenses, annonces, classement
+    commands.ts         # /niveau, /classement et /niveaux-admin
     config-section.ts   # section du panneau /config
     index.ts            # branchement des événements
 ```

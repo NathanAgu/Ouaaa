@@ -4,8 +4,6 @@ import {
   ButtonStyle,
   ChannelType,
   ContainerBuilder,
-  SectionBuilder,
-  ThumbnailBuilder,
   time,
   TimestampStyles,
   type AnyThreadChannel,
@@ -18,7 +16,18 @@ import {
   type MessageCreateOptions,
   type User,
 } from 'discord.js';
-import { attachmentLinks, attachmentsToComponents, error, info, MAX_TEXT, NO_MENTIONS, separator, text, V2 } from '../../ui.js';
+import {
+  attachmentLinks,
+  attachmentsToComponents,
+  avatarHeader,
+  error,
+  info,
+  MAX_TEXT,
+  separator,
+  text,
+  v2,
+  V2,
+} from '../../ui.js';
 import { config, tickets } from './store.js';
 
 // ---------------------------------------------------------------------------
@@ -77,7 +86,7 @@ function relayContainer(header: string, content: string): ContainerBuilder {
 /** Envoie un container en ré-uploadant les pièces jointes, ou en liens si elles sont trop lourdes. */
 async function sendRelay(target: Target, build: () => ContainerBuilder, attachments: Collection<string, Attachment>) {
   if (!attachments.size) {
-    return target.send({ components: [build()], flags: V2, allowedMentions: NO_MENTIONS });
+    return target.send(v2(build()));
   }
   try {
     const { files, components } = attachmentsToComponents(attachments);
@@ -86,16 +95,11 @@ async function sendRelay(target: Target, build: () => ContainerBuilder, attachme
       if ('addItems' in c) container.addMediaGalleryComponents(c);
       else container.addFileComponents(c);
     }
-    return await target.send({ components: [container], files, flags: V2, allowedMentions: NO_MENTIONS });
+    return await target.send({ ...v2(container), files });
   } catch {
     const container = build().addTextDisplayComponents(attachmentLinks(attachments));
-    return target.send({ components: [container], flags: V2, allowedMentions: NO_MENTIONS });
+    return target.send(v2(container));
   }
-}
-
-/** Bandeau système (accueil, fermeture, réouverture…). */
-function systemMessage(container: ContainerBuilder) {
-  return { components: [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
 }
 
 function staffHeader(guild: Guild, staff: GuildMember | User): string {
@@ -111,11 +115,7 @@ function ticketHeader(user: User, member: GuildMember | null, previous: number) 
   const { pingRoleId, notePrefix } = config.get();
   const container = new ContainerBuilder()
     .addSectionComponents(
-      new SectionBuilder()
-        .addTextDisplayComponents(
-          text(`## 📨 Nouveau ticket\n${user} · **${user.username}**\n-# ID : \`${user.id}\``),
-        )
-        .setThumbnailAccessory(new ThumbnailBuilder().setURL(user.displayAvatarURL({ size: 256 }))),
+      avatarHeader(user, `## 📨 Nouveau ticket\n${user} · **${user.username}**\n-# ID : \`${user.id}\``),
     )
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(
@@ -198,22 +198,17 @@ function enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** Réponse en MP à l'utilisateur (erreurs, informations). */
-export function dmNotice(container: ContainerBuilder) {
-  return { components: [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
-}
-
 /** DM d'un utilisateur → thread du ticket. */
 export function relayFromUser(guild: Guild, message: Message): Promise<void> {
   return enqueue(message.author.id, async () => {
     const forum = getForum(guild);
     if (!forum) {
-      await message.reply(dmNotice(error('Le modmail n’est pas disponible pour le moment.')));
+      await message.reply(v2(error('Le modmail n’est pas disponible pour le moment.')));
       return;
     }
     const member = await guild.members.fetch(message.author.id).catch(() => null);
     if (!member) {
-      await message.reply(dmNotice(error(`Tu dois être membre de **${guild.name}** pour contacter l’équipe.`)));
+      await message.reply(v2(error(`Tu dois être membre de **${guild.name}** pour contacter l’équipe.`)));
       return;
     }
 
@@ -225,7 +220,7 @@ export function relayFromUser(guild: Guild, message: Message): Promise<void> {
 
     if (created) {
       await message.author
-        .send(systemMessage(info(`**Ticket ouvert**\n${config.get().greeting}`)))
+        .send(v2(info(`**Ticket ouvert**\n${config.get().greeting}`)))
         .catch(() => {});
     }
   });
@@ -244,7 +239,7 @@ export async function relayFromStaff(thread: AnyThreadChannel, message: Message<
   const ticket = tickets.get()[thread.id]!;
   const user = await message.client.users.fetch(ticket.userId).catch(() => null);
   if (!user) {
-    await message.reply(systemMessage(error('Utilisateur introuvable.')));
+    await message.reply(v2(error('Utilisateur introuvable.')));
     return;
   }
 
@@ -255,7 +250,7 @@ export async function relayFromStaff(thread: AnyThreadChannel, message: Message<
   } catch {
     await message.react('❌').catch(() => {});
     await message
-      .reply(systemMessage(error('Impossible d’envoyer le message.', 'L’utilisateur a probablement fermé ses MP.')))
+      .reply(v2(error('Impossible d’envoyer le message.', 'L’utilisateur a probablement fermé ses MP.')))
       .catch(() => {});
   }
 }
@@ -263,11 +258,11 @@ export async function relayFromStaff(thread: AnyThreadChannel, message: Message<
 /** Envoi d'un message staff hors thread (commande /modmail contacter). */
 export async function sendStaffMessage(thread: AnyThreadChannel, staff: GuildMember, user: User, content: string) {
   const header = staffHeader(thread.guild, staff);
-  await user.send({ components: [relayContainer(header, content)], flags: V2, allowedMentions: NO_MENTIONS });
+  await user.send(v2(relayContainer(header, content)));
   const copy = relayContainer(header, content).addTextDisplayComponents(
     text(`-# 📤 Envoyé par ${staff} via \`/modmail contacter\``),
   );
-  await thread.send({ components: [copy], flags: V2, allowedMentions: NO_MENTIONS });
+  await thread.send(v2(copy));
 }
 
 // ---------------------------------------------------------------------------
@@ -300,13 +295,13 @@ export async function onThreadUpdate(oldThread: AnyThreadChannel, newThread: Any
     const reason = closeReasons.get(newThread.id);
     closeReasons.delete(newThread.id);
     const reasonLine = reason ? `\n> **Raison :** ${reason}` : '';
-    await user?.send(systemMessage(info(`**Ticket fermé**\n${config.get().closeMessage}${reasonLine}`))).catch(() => {});
-    await newThread.send(systemMessage(info(`**Ticket fermé**${reasonLine}`))).catch(() => {});
+    await user?.send(v2(info(`**Ticket fermé**\n${config.get().closeMessage}${reasonLine}`))).catch(() => {});
+    await newThread.send(v2(info(`**Ticket fermé**${reasonLine}`))).catch(() => {});
     await newThread.setArchived(true).catch(() => {});
   } else {
     await user
-      ?.send(systemMessage(info('**Ticket rouvert**\nL’équipe a rouvert ton ticket : tu peux continuer la conversation ici.')))
+      ?.send(v2(info('**Ticket rouvert**\nL’équipe a rouvert ton ticket : tu peux continuer la conversation ici.')))
       .catch(() => {});
-    await newThread.send(systemMessage(info('**Ticket rouvert**'))).catch(() => {});
+    await newThread.send(v2(info('**Ticket rouvert**'))).catch(() => {});
   }
 }

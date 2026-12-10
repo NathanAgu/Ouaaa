@@ -9,7 +9,7 @@ import {
   type Guild,
   type GuildForumTag,
 } from 'discord.js';
-import { editNotice, ephemeralNotice, error, info, success } from '../../ui.js';
+import { ephemeral, error, info, success, v2 } from '../../ui.js';
 import { config } from './store.js';
 import { closeTicket, getForum, getOrCreateTicket, isOpen, isTicket, sendStaffMessage } from './tickets.js';
 
@@ -47,8 +47,6 @@ export const commands = [
 ];
 
 export const commandNames = new Set(commands.map((c) => c.name));
-
-const ephemeral = ephemeralNotice;
 
 export async function handleCommand(i: ChatInputCommandInteraction<'cached'>): Promise<void> {
   switch (i.options.getSubcommand()) {
@@ -141,9 +139,9 @@ async function contact(i: ChatInputCommandInteraction<'cached'>) {
   const { thread } = await getOrCreateTicket(i.guild, user);
   try {
     await sendStaffMessage(thread, i.member, user, content);
-    await i.editReply(editNotice(success(`Message envoyé à ${user}.`, `Conversation : ${thread}`)));
+    await i.editReply(v2(success(`Message envoyé à ${user}.`, `Conversation : ${thread}`)));
   } catch {
-    await i.editReply(editNotice(error(`Impossible d’envoyer le MP à ${user}.`, `Ses MP sont probablement fermés · Ticket : ${thread}`)));
+    await i.editReply(v2(error(`Impossible d’envoyer le MP à ${user}.`, `Ses MP sont probablement fermés · Ticket : ${thread}`)));
   }
 }
 

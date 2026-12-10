@@ -28,12 +28,6 @@ export function levelInfo(xp: number): LevelInfo {
   return { level, current: rest, needed: xpToNext(level) };
 }
 
-/** Barre de progression textuelle. */
-export function progressBar(current: number, needed: number, size = 14): string {
-  const filled = Math.min(size, Math.floor((current / needed) * size));
-  return '▰'.repeat(filled) + '▱'.repeat(size - filled);
-}
-
 export const randomInt = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
 
 /** 1234567 → « 1 234 567 ». */

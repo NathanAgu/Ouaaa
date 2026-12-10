@@ -1,14 +1,7 @@
-import {
-  ContainerBuilder,
-  SectionBuilder,
-  ThumbnailBuilder,
-  type Guild,
-  type GuildBasedChannel,
-  type GuildMember,
-  type Message,
-} from 'discord.js';
+import { ContainerBuilder, type Guild, type GuildBasedChannel, type GuildMember, type Message } from 'discord.js';
 import { env } from '../../env.js';
-import { text, V2 } from '../../ui.js';
+import { fillTemplate } from '../../format.js';
+import { avatarHeader, V2 } from '../../ui.js';
 import { config, emptyStats, members, sortedRewards, type MemberStats } from './store.js';
 import { levelInfo, randomInt } from './xp.js';
 
@@ -93,19 +86,12 @@ export async function syncAllRewards(guild: Guild): Promise<void> {
 }
 
 export function buildLevelUp(member: GuildMember, level: number, newRoles: string[]) {
-  const message = config
-    .get()
-    .message.replaceAll('{user}', `${member}`)
-    .replaceAll('{name}', member.displayName)
-    .replaceAll('{level}', String(level));
+  const message = fillTemplate(config.get().message, { user: `${member}`, name: member.displayName, level });
 
   const rewards = newRoles.length ? `\n-# 🎁 Récompense : ${newRoles.map((id) => `<@&${id}>`).join(', ')}` : '';
-  const container = new ContainerBuilder()
-    .addSectionComponents(
-      new SectionBuilder()
-        .addTextDisplayComponents(text(`## ⬆️ Niveau ${level} !\n${message}${rewards}`))
-        .setThumbnailAccessory(new ThumbnailBuilder().setURL(member.displayAvatarURL({ size: 128 }))),
-    );
+  const container = new ContainerBuilder().addSectionComponents(
+    avatarHeader(member, `## ⬆️ Niveau ${level} !\n${message}${rewards}`),
+  );
   return { components: [container], flags: V2 } as const;
 }
 

@@ -1,19 +1,13 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ChannelType,
-  ModalBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-} from 'discord.js';
-import { error, panel, separator, success } from '../../ui.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ModalBuilder } from 'discord.js';
+import { plural } from '../../format.js';
+import { error, panel, separator, success, textInput } from '../../ui.js';
 import {
   cfgId,
   channelSelect,
   editable,
   field,
   label,
+  MAX_SELECTED,
   roleSelect,
   selected,
   toggle,
@@ -24,12 +18,6 @@ import { createForum, useForum } from './commands.js';
 import { config } from './store.js';
 
 const ID = 'modmail';
-
-const input = (id: string, labelText: string, value: string, max: number, style: TextInputStyle, required = true) => {
-  const builder = new TextInputBuilder().setCustomId(id).setLabel(labelText).setStyle(style).setMaxLength(max).setRequired(required);
-  if (value) builder.setValue(value);
-  return new ActionRowBuilder<TextInputBuilder>().addComponents(builder);
-};
 
 export const configSection: ConfigSection = {
   id: ID,
@@ -84,10 +72,22 @@ export const configSection: ConfigSection = {
       const c = config.get();
       return new ModalBuilder()
         .setTitle('Messages du modmail')
-        .addComponents(
-          input('greeting', 'Message à l’ouverture d’un ticket', c.greeting, 1000, TextInputStyle.Paragraph),
-          input('close', 'Message à la fermeture', c.closeMessage, 1000, TextInputStyle.Paragraph),
-          input('prefix', 'Préfixe des notes internes (vide = aucun)', c.notePrefix, 10, TextInputStyle.Short, false),
+        .addLabelComponents(
+          textInput({
+            id: 'greeting',
+            label: 'Message à l’ouverture d’un ticket',
+            value: c.greeting,
+            max: 1000,
+            paragraph: true,
+          }),
+          textInput({ id: 'close', label: 'Message à la fermeture', value: c.closeMessage, max: 1000, paragraph: true }),
+          textInput({
+            id: 'prefix',
+            label: 'Préfixe des notes internes (vide = aucun)',
+            value: c.notePrefix,
+            max: 10,
+            required: false,
+          }),
         );
     },
   },
@@ -116,11 +116,11 @@ export const configSection: ConfigSection = {
         return success(roleId ? `<@&${roleId}> sera mentionné à chaque ticket.` : 'Plus aucun rôle mentionné.');
       }
       case 'blocked': {
-        // Le menu n'affiche que les 25 premiers : ceux au-delà sont conservés.
-        const hidden = config.get().blocked.slice(25);
+        // Le menu n'affiche que les premiers : ceux au-delà sont conservés.
+        const hidden = config.get().blocked.slice(MAX_SELECTED);
         const ids = [...new Set([...selected(i), ...hidden])].filter((id) => id !== i.client.user.id);
         config.update((c) => (c.blocked = ids));
-        return success(`${ids.length} utilisateur${ids.length > 1 ? 's' : ''} bloqué${ids.length > 1 ? 's' : ''}.`);
+        return success(plural(ids.length, 'utilisateur bloqué') + '.');
       }
       case 'anonymous':
         config.update((c) => (c.anonymous = !c.anonymous));

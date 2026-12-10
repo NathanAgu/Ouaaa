@@ -118,7 +118,8 @@ src/
   index.ts              # client, enregistrement des commandes, chargement des modules
   env.ts                # variables d'environnement (.env)
   storage.ts            # stockage JSON persistant (dossier data/)
-  ui.ts                 # briques d'affichage Components V2 communes
+  ui.ts                 # composants réutilisables : panneaux, messages, formulaires, pagination…
+  format.ts             # mise en forme de texte : variables, pluriels, barre de progression
   modules/config/
     section.ts          # contrat d'une section du panneau + contrôles réutilisables
     index.ts            # commande /config, accueil et navigation

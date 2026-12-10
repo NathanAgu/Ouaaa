@@ -2,29 +2,32 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  ChannelSelectMenuBuilder,
   ChannelType,
   LabelBuilder,
   ModalBuilder,
   RoleSelectMenuBuilder,
-  SectionBuilder,
   StringSelectMenuBuilder,
-  TextInputBuilder,
-  TextInputStyle,
 } from 'discord.js';
-import { error, panel, separator, success, text } from '../../ui.js';
-import { cfgId, channelSelect, editable, field, label, selected, toggle, type ConfigSection } from '../config/section.js';
+import { plural } from '../../format.js';
+import { buttonRow, error, panel, separator, success, textInput } from '../../ui.js';
+import {
+  cfgId,
+  channelSelect,
+  editable,
+  field,
+  label,
+  MAX_SELECTED,
+  roleSelect,
+  selected,
+  toggle,
+  type ConfigSection,
+} from '../config/section.js';
 import { syncAllRewards } from './engine.js';
 import { config, members, sortedRewards } from './store.js';
 
 const ID = 'levels';
 const MAX_REWARDS = 25;
 const RESET_WORD = 'RÉINITIALISER';
-
-const input = (id: string, labelText: string, value: string, max: number, style = TextInputStyle.Short) =>
-  new LabelBuilder()
-    .setLabel(labelText)
-    .setTextInputComponent(new TextInputBuilder().setCustomId(id).setStyle(style).setMaxLength(max).setValue(value).setRequired(true));
 
 /** Nombre entier compris dans [min, max], sinon null. */
 function intIn(value: string, min: number, max: number): number | null {
@@ -49,7 +52,7 @@ export const configSection: ConfigSection = {
     if (!c.enabled) return '⏸️ Désactivé';
     const ranked = Object.values(members.get()).filter((s) => s.xp > 0).length;
     const rewards = Object.keys(c.rewards).length;
-    return `✅ Actif · ${ranked} membre${ranked > 1 ? 's' : ''} classé${ranked > 1 ? 's' : ''} · ${rewards} récompense${rewards > 1 ? 's' : ''}`;
+    return `✅ Actif · ${plural(ranked, 'membre classé')} · ${plural(rewards, 'récompense')}`;
   },
 
   render() {
@@ -83,23 +86,18 @@ export const configSection: ConfigSection = {
       )
       .addSeparatorComponents(separator())
       .addSectionComponents(
-        new SectionBuilder()
-          .addTextDisplayComponents(
-            text(
-              `**Récompenses**\n` +
-                (rewards.length
-                  ? rewards.map((r) => `\`Niv. ${String(r.level).padStart(3)}\` <@&${r.roleId}>`).join('\n')
-                  : '-# Aucune. Les rôles doivent être placés sous celui du bot.'),
-            ),
-          )
-          .setButtonAccessory(
-            new ButtonBuilder()
-              .setCustomId(cfgId(ID, 'rewardAdd'))
-              .setLabel('Ajouter')
-              .setEmoji('➕')
-              .setStyle(ButtonStyle.Success)
-              .setDisabled(rewards.length >= MAX_REWARDS),
-          ),
+        buttonRow(
+          `**Récompenses**\n` +
+            (rewards.length
+              ? rewards.map((r) => `\`Niv. ${String(r.level).padStart(3)}\` <@&${r.roleId}>`).join('\n')
+              : '-# Aucune. Les rôles doivent être placés sous celui du bot.'),
+          new ButtonBuilder()
+            .setCustomId(cfgId(ID, 'rewardAdd'))
+            .setLabel('Ajouter')
+            .setEmoji('➕')
+            .setStyle(ButtonStyle.Success)
+            .setDisabled(rewards.length >= MAX_REWARDS),
+        ),
       );
 
     if (rewards.length) {
@@ -125,39 +123,28 @@ export const configSection: ConfigSection = {
       )
       .addTextDisplayComponents(label('Exclusions', 'Salons/catégories et rôles qui ne rapportent pas d’XP.'))
       .addActionRowComponents(
-        new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
-          new ChannelSelectMenuBuilder()
-            .setCustomId(cfgId(ID, 'ignored'))
-            .setChannelTypes(
-              ChannelType.GuildText,
-              ChannelType.GuildAnnouncement,
-              ChannelType.GuildVoice,
-              ChannelType.GuildStageVoice,
-              ChannelType.GuildForum,
-              ChannelType.GuildCategory,
-            )
-            .setPlaceholder('Aucun salon exclu')
-            .setMinValues(0)
-            .setMaxValues(25)
-            .setDefaultChannels(...c.ignoredChannelIds.slice(0, 25)),
+        channelSelect(
+          ID,
+          'ignored',
+          [
+            ChannelType.GuildText,
+            ChannelType.GuildAnnouncement,
+            ChannelType.GuildVoice,
+            ChannelType.GuildStageVoice,
+            ChannelType.GuildForum,
+            ChannelType.GuildCategory,
+          ],
+          c.ignoredChannelIds,
+          'Aucun salon exclu',
+          MAX_SELECTED,
         ),
       )
-      .addActionRowComponents(
-        new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
-          new RoleSelectMenuBuilder()
-            .setCustomId(cfgId(ID, 'noXpRoles'))
-            .setPlaceholder('Aucun rôle exclu')
-            .setMinValues(0)
-            .setMaxValues(25)
-            .setDefaultRoles(...c.noXpRoleIds.slice(0, 25)),
-        ),
-      )
+      .addActionRowComponents(roleSelect(ID, 'noXpRoles', c.noXpRoleIds, 'Aucun rôle exclu', MAX_SELECTED))
       .addSectionComponents(
-        new SectionBuilder()
-          .addTextDisplayComponents(label('Réinitialiser le classement', 'Remet l’XP de tous les membres à zéro (irréversible).'))
-          .setButtonAccessory(
-            new ButtonBuilder().setCustomId(cfgId(ID, 'reset')).setLabel('Réinitialiser').setEmoji('🗑️').setStyle(ButtonStyle.Danger),
-          ),
+        buttonRow(
+          label('Réinitialiser le classement', 'Remet l’XP de tous les membres à zéro (irréversible).'),
+          new ButtonBuilder().setCustomId(cfgId(ID, 'reset')).setLabel('Réinitialiser').setEmoji('🗑️').setStyle(ButtonStyle.Danger),
+        ),
       );
 
     return container;
@@ -169,25 +156,35 @@ export const configSection: ConfigSection = {
       return new ModalBuilder()
         .setTitle('Gains d’XP')
         .addLabelComponents(
-          input('min', 'XP minimum par message (0-1000)', String(c.messageXpMin), 4),
-          input('max', 'XP maximum par message (0-1000)', String(c.messageXpMax), 4),
-          input('cooldown', 'Délai entre deux gains, en secondes (0-3600)', String(c.cooldown), 4),
-          input('voice', 'XP par minute en vocal (0 = désactivé)', String(c.voiceXp), 4),
+          textInput({ id: 'min', label: 'XP minimum par message (0-1000)', value: String(c.messageXpMin), max: 4 }),
+          textInput({ id: 'max', label: 'XP maximum par message (0-1000)', value: String(c.messageXpMax), max: 4 }),
+          textInput({ id: 'cooldown', label: 'Délai entre deux gains, en secondes (0-3600)', value: String(c.cooldown), max: 4 }),
+          textInput({ id: 'voice', label: 'XP par minute en vocal (0 = désactivé)', value: String(c.voiceXp), max: 4 }),
         );
     },
     message: () =>
       new ModalBuilder()
         .setTitle('Message d’annonce')
         .addLabelComponents(
-          input('message', 'Message', config.get().message, 500, TextInputStyle.Paragraph).setDescription(
-            '{user} = mention, {name} = pseudo, {level} = niveau atteint',
-          ),
+          textInput({
+            id: 'message',
+            label: 'Message',
+            value: config.get().message,
+            max: 500,
+            paragraph: true,
+            description: '{user} = mention, {name} = pseudo, {level} = niveau atteint',
+          }),
         ),
     rewardAdd: () =>
       new ModalBuilder()
         .setTitle('Nouvelle récompense')
         .addLabelComponents(
-          input('level', 'Niveau à atteindre (1-500)', '', 3).setDescription('Remplace la récompense existante de ce niveau.'),
+          textInput({
+            id: 'level',
+            label: 'Niveau à atteindre (1-500)',
+            max: 3,
+            description: 'Remplace la récompense existante de ce niveau.',
+          }),
           new LabelBuilder()
             .setLabel('Rôle à attribuer')
             .setRoleSelectMenuComponent(new RoleSelectMenuBuilder().setCustomId('role').setMinValues(1).setMaxValues(1)),
@@ -196,9 +193,12 @@ export const configSection: ConfigSection = {
       new ModalBuilder()
         .setTitle('Réinitialiser le classement')
         .addLabelComponents(
-          input('confirm', `Tape ${RESET_WORD} pour confirmer`, '', 20).setDescription(
-            'Efface l’XP et les statistiques de tous les membres (les rôles restent).',
-          ),
+          textInput({
+            id: 'confirm',
+            label: `Tape ${RESET_WORD} pour confirmer`,
+            max: 20,
+            description: 'Efface l’XP et les statistiques de tous les membres (les rôles restent).',
+          }),
         ),
   },
 

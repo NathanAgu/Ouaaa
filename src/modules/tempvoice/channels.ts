@@ -13,6 +13,7 @@ import {
   type VoiceState,
 } from 'discord.js';
 import { env } from '../../env.js';
+import { fillTemplate } from '../../format.js';
 import { sendPanel } from './panel.js';
 import { channels, config, userPrefs, type UserPrefs } from './store.js';
 
@@ -119,10 +120,11 @@ export async function setOwner(channel: VoiceChannel, newOwner: GuildMember, kee
 // ---------------------------------------------------------------------------
 
 export function renderName(template: string, member: GuildMember): string {
-  const name = template
-    .replaceAll('{user}', member.displayName)
-    .replaceAll('{username}', member.user.username)
-    .replaceAll('{count}', String(Object.keys(channels.get()).length + 1))
+  const name = fillTemplate(template, {
+    user: member.displayName,
+    username: member.user.username,
+    count: Object.keys(channels.get()).length + 1,
+  })
     .trim()
     .slice(0, 100);
   return name || `Salon de ${member.displayName}`.slice(0, 100);

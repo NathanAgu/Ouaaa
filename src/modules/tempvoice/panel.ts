@@ -1,18 +1,17 @@
-import { ButtonBuilder, ButtonStyle, SectionBuilder, type VoiceChannel } from 'discord.js';
-import { NO_MENTIONS, panel, separator, text, V2 } from '../../ui.js';
+import { ButtonBuilder, ButtonStyle, type VoiceChannel } from 'discord.js';
+import { buttonRow, panel, separator, text, v2 } from '../../ui.js';
 import { isHidden, isLocked } from './channels.js';
 import { channels } from './store.js';
 
 /** Ligne du panneau : titre + description à gauche, bouton à droite (vert quand l'option est active). */
 function row(action: string, channelId: string, emoji: string, title: string, description: string, active = false) {
-  return new SectionBuilder()
-    .addTextDisplayComponents(text(`${title}\n-# ${description}`))
-    .setButtonAccessory(
-      new ButtonBuilder()
-        .setCustomId(`tv:${action}:${channelId}`)
-        .setEmoji({ name: emoji })
-        .setStyle(active ? ButtonStyle.Success : ButtonStyle.Secondary),
-    );
+  return buttonRow(
+    `${title}\n-# ${description}`,
+    new ButtonBuilder()
+      .setCustomId(`tv:${action}:${channelId}`)
+      .setEmoji({ name: emoji })
+      .setStyle(active ? ButtonStyle.Success : ButtonStyle.Secondary),
+  );
 }
 
 export function buildPanel(channel: VoiceChannel) {
@@ -43,7 +42,7 @@ export function buildPanel(channel: VoiceChannel) {
       ),
     );
 
-  return { components: [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
+  return v2(container);
 }
 
 export async function sendPanel(channel: VoiceChannel): Promise<void> {

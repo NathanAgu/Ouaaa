@@ -5,7 +5,7 @@ import {
   type Guild,
   type SlashCommandSubcommandBuilder,
 } from 'discord.js';
-import { EPHEMERAL_V2, ephemeralNotice, error, info, NO_MENTIONS, panel, separator, success, text, V2 } from '../../ui.js';
+import { emptyState, ephemeral, error, info, panel, separator, success, text, v2 } from '../../ui.js';
 import { buildAnnouncement } from './announce.js';
 import { daysUntil, formatDate, formatDelay, isValidDate, MONTHS, nowIn, upcomingAge } from './dates.js';
 import { birthdays, config, type Birthday } from './store.js';
@@ -101,10 +101,10 @@ async function setBirthday(i: ChatInputCommandInteraction<'cached'>, userId: str
   const year = i.options.getInteger('annee') ?? undefined;
 
   if (!isValidDate(day, month, year)) {
-    return void (await i.reply(ephemeralNotice(error(`Le ${day} ${MONTHS[month - 1]}${year ? ` ${year}` : ''} n’existe pas.`))));
+    return void (await i.reply(ephemeral(error(`Le ${day} ${MONTHS[month - 1]}${year ? ` ${year}` : ''} n’existe pas.`))));
   }
   if (!self && (await i.guild.members.fetch(userId).catch(() => null))?.user.bot) {
-    return void (await i.reply(ephemeralNotice(error('Les bots n’ont pas d’anniversaire.'))));
+    return void (await i.reply(ephemeral(error('Les bots n’ont pas d’anniversaire.'))));
   }
 
   birthdays.update((all) => {
@@ -115,17 +115,17 @@ async function setBirthday(i: ChatInputCommandInteraction<'cached'>, userId: str
   const b: Birthday = { day, month, year };
   const delay = formatDelay(daysUntil(b, nowIn(config.get().timezone)));
   const who = self ? 'Ton anniversaire' : `L’anniversaire de <@${userId}>`;
-  await i.reply(ephemeralNotice(success(`${who} est enregistré : **${formatDate(b)}**`, `Prochain : ${delay}`)));
+  await i.reply(ephemeral(success(`${who} est enregistré : **${formatDate(b)}**`, `Prochain : ${delay}`)));
 }
 
 async function removeBirthday(i: ChatInputCommandInteraction<'cached'>, userId: string, self: boolean) {
   if (!birthdays.get()[userId]) {
-    return void (await i.reply(ephemeralNotice(info(self ? 'Tu n’as pas enregistré d’anniversaire.' : 'Ce membre n’a pas d’anniversaire enregistré.'))));
+    return void (await i.reply(ephemeral(info(self ? 'Tu n’as pas enregistré d’anniversaire.' : 'Ce membre n’a pas d’anniversaire enregistré.'))));
   }
   birthdays.update((all) => {
     delete all[userId];
   });
-  await i.reply(ephemeralNotice(success(self ? 'Ton anniversaire a été supprimé.' : `L’anniversaire de <@${userId}> a été supprimé.`)));
+  await i.reply(ephemeral(success(self ? 'Ton anniversaire a été supprimé.' : `L’anniversaire de <@${userId}> a été supprimé.`)));
 }
 
 async function show(i: ChatInputCommandInteraction<'cached'>) {
@@ -134,7 +134,7 @@ async function show(i: ChatInputCommandInteraction<'cached'>) {
   const b = birthdays.get()[user.id];
   if (!b) {
     return void (await i.reply(
-      ephemeralNotice(
+      ephemeral(
         self
           ? info('Tu n’as pas encore enregistré ton anniversaire.', 'Utilise `/anniversaire definir`.')
           : info(`${user} n’a pas enregistré son anniversaire.`),
@@ -148,7 +148,7 @@ async function show(i: ChatInputCommandInteraction<'cached'>) {
   // L'année de naissance n'est montrée qu'à son propriétaire.
   const date = formatDate(self ? b : { day: b.day, month: b.month });
   await i.reply(
-    ephemeralNotice(
+    ephemeral(
       info(
         `${self ? 'Ton anniversaire' : `L’anniversaire de ${user}`} : **${date}**`,
         `${days === 0 ? 'C’est aujourd’hui !' : `Prochain ${formatDelay(days)}`}${age ? ` · ${age} ans` : ''}`,
@@ -183,11 +183,11 @@ async function upcoming(i: ChatInputCommandInteraction<'cached'>) {
   });
 
   const container = panel({ title: '📅 Prochains anniversaires', description: 'Les prochaines dates à fêter sur le serveur.' })
-    .addTextDisplayComponents(text(lines.length ? lines.join('\n') : '*Aucun anniversaire enregistré pour le moment.*'))
+    .addTextDisplayComponents(lines.length ? text(lines.join('\n')) : emptyState('Aucun anniversaire enregistré pour le moment.'))
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(text('-# Ajoute le tien avec `/anniversaire definir`'));
 
-  await i.editReply({ components: [container], flags: V2, allowedMentions: NO_MENTIONS });
+  await i.editReply(v2(container));
 }
 
 // ---------------------------------------------------------------------------
@@ -198,5 +198,5 @@ async function test(i: ChatInputCommandInteraction<'cached'>) {
   const today = nowIn(config.get().timezone);
   const birthday = birthdays.get()[i.user.id] ?? { day: today.day, month: today.month };
   const preview = buildAnnouncement([{ member: i.member, birthday }], today);
-  await i.reply({ ...preview, flags: EPHEMERAL_V2, allowedMentions: NO_MENTIONS });
+  await i.reply(ephemeral(...preview.components));
 }

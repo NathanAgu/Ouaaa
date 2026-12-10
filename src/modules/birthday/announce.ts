@@ -1,4 +1,5 @@
 import { ChannelType, ContainerBuilder, type Guild, type GuildMember } from 'discord.js';
+import { fillTemplate } from '../../format.js';
 import { text, V2 } from '../../ui.js';
 import { dateKey, isToday, nowIn, upcomingAge, type LocalDate } from './dates.js';
 import { birthdays, config, state, type Birthday } from './store.js';
@@ -6,7 +7,7 @@ import { birthdays, config, state, type Birthday } from './store.js';
 const PER_MESSAGE = 8; // garde des messages lisibles quand plusieurs membres sont fêtés le même jour
 
 export function renderMessage(member: GuildMember): string {
-  return config.get().message.replaceAll('{user}', `${member}`).replaceAll('{name}', member.displayName);
+  return fillTemplate(config.get().message, { user: `${member}`, name: member.displayName });
 }
 
 /** Annonce d'un ou plusieurs anniversaires : un container, un message (et l'âge) par personne. */

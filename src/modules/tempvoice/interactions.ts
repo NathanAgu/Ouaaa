@@ -7,11 +7,7 @@ import {
   ModalBuilder,
   PermissionFlagsBits as F,
   RateLimitError,
-  SectionBuilder,
   StringSelectMenuBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-  ThumbnailBuilder,
   UserSelectMenuBuilder,
   type AnySelectMenuInteraction,
   type ButtonInteraction,
@@ -19,19 +15,7 @@ import {
   type ModalSubmitInteraction,
   type VoiceChannel,
 } from 'discord.js';
-import {
-  editNotice,
-  EPHEMERAL_V2,
-  ephemeralNotice,
-  error,
-  info,
-  NO_MENTIONS,
-  separator,
-  success,
-  text,
-  V2,
-  warning,
-} from '../../ui.js';
+import { avatarHeader, ephemeral, error, info, replyError, separator, success, text, textInput, v2, warning } from '../../ui.js';
 import {
   getTempChannel,
   isHidden,
@@ -72,7 +56,6 @@ function renameWait(channelId: string): number {
   return recent.length < 2 ? 0 : RENAME_WINDOW_MS - (now - recent[0]!);
 }
 
-const ephemeral = ephemeralNotice;
 const minutes = (ms: number) => Math.max(1, Math.ceil(ms / 60_000));
 
 /** Accuse réception (les actions peuvent prendre plus de 3 s). */
@@ -82,7 +65,7 @@ async function defer(i: ComponentInteraction): Promise<void> {
 }
 
 async function done(i: ComponentInteraction, container: ContainerBuilder): Promise<void> {
-  await i.editReply(editNotice(container));
+  await i.editReply(v2(container));
 }
 
 export async function handleComponent(i: ComponentInteraction): Promise<void> {
@@ -135,9 +118,7 @@ export async function handleComponent(i: ComponentInteraction): Promise<void> {
     }
   } catch (err) {
     console.error(`[tempvoice] action "${action}" :`, err);
-    const content = error('Une erreur est survenue.', 'Vérifie que le bot a bien les permissions nécessaires.');
-    if (i.deferred || i.replied) await i.editReply(editNotice(content)).catch(() => {});
-    else await i.reply(ephemeral(content)).catch(() => {});
+    await replyError(i, error('Une erreur est survenue.', 'Vérifie que le bot a bien les permissions nécessaires.'));
   }
 }
 
@@ -147,28 +128,19 @@ export async function handleComponent(i: ComponentInteraction): Promise<void> {
 
 async function showSettingsModal(i: ButtonInteraction<'cached'>, { channel }: Ctx) {
   const wait = renameWait(channel.id);
-  const name = new TextInputBuilder()
-    .setCustomId('name')
-    .setLabel(wait ? `Nom (renommage possible dans ${minutes(wait)} min)` : 'Nom du salon')
-    .setStyle(TextInputStyle.Short)
-    .setMaxLength(100)
-    .setValue(channel.name)
-    .setRequired(true);
-  const limit = new TextInputBuilder()
-    .setCustomId('limit')
-    .setLabel('Limite de membres (0 = illimité)')
-    .setStyle(TextInputStyle.Short)
-    .setMaxLength(2)
-    .setValue(String(channel.userLimit))
-    .setRequired(true);
 
   await i.showModal(
     new ModalBuilder()
       .setCustomId(`tv:settings-modal:${channel.id}`)
       .setTitle('Modifier le salon')
-      .addComponents(
-        new ActionRowBuilder<TextInputBuilder>().addComponents(name),
-        new ActionRowBuilder<TextInputBuilder>().addComponents(limit),
+      .addLabelComponents(
+        textInput({
+          id: 'name',
+          label: wait ? `Nom (renommage possible dans ${minutes(wait)} min)` : 'Nom du salon',
+          value: channel.name,
+          max: 100,
+        }),
+        textInput({ id: 'limit', label: 'Limite de membres (0 = illimité)', value: String(channel.userLimit), max: 2 }),
       ),
   );
 }
@@ -209,7 +181,7 @@ async function applySettings(i: ModalSubmitInteraction<'cached'>, { channel, isO
   }
 
   if (!results.length) results.push(info('Aucun changement.'));
-  await i.editReply({ components: results, flags: V2, allowedMentions: NO_MENTIONS });
+  await i.editReply(v2(...results));
 }
 
 // ---------------------------------------------------------------------------
@@ -252,15 +224,13 @@ function memberSelectRow(channelId: string) {
 }
 
 async function showMemberPicker(i: ButtonInteraction<'cached'>, { channel }: Ctx) {
-  await i.reply({
-    components: [
+  await i.reply(
+    ephemeral(
       new ContainerBuilder()
         .addTextDisplayComponents(text('### 🛡️ Gérer un membre\nChoisis la personne à gérer, puis l’action à effectuer.'))
         .addActionRowComponents(memberSelectRow(channel.id)),
-    ],
-    flags: EPHEMERAL_V2,
-    allowedMentions: NO_MENTIONS,
-  });
+    ),
+  );
 }
 
 /** Fiche d'un membre : statut actuel et boutons d'action. */
@@ -295,18 +265,17 @@ function memberView(channel: VoiceChannel, member: GuildMember, status: MemberSt
 
   const container = new ContainerBuilder()
     .addSectionComponents(
-      new SectionBuilder()
-        .addTextDisplayComponents(
-          text(`### 🛡️ ${member.displayName}\n${member} · ${present ? '🔊 dans le salon' : 'absent du salon'}\n-# ${statusLine}`),
-        )
-        .setThumbnailAccessory(new ThumbnailBuilder().setURL(member.displayAvatarURL({ size: 128 }))),
+      avatarHeader(
+        member,
+        `### 🛡️ ${member.displayName}\n${member} · ${present ? '🔊 dans le salon' : 'absent du salon'}\n-# ${statusLine}`,
+      ),
     )
     .addActionRowComponents(actions)
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(text('-# Gérer quelqu’un d’autre :'))
     .addActionRowComponents(memberSelectRow(channel.id));
 
-  return { components: result ? [result, container] : [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
+  return v2(...(result ? [result, container] : [container]));
 }
 
 async function selectMember(i: AnySelectMenuInteraction<'cached'>, { channel, ownerId }: Ctx) {
@@ -315,11 +284,7 @@ async function selectMember(i: AnySelectMenuInteraction<'cached'>, { channel, ow
   const user = i.isUserSelectMenu() ? i.users.get(userId) : undefined;
 
   const fail = (message: string) =>
-    i.update({
-      components: [error(message), new ContainerBuilder().addActionRowComponents(memberSelectRow(channel.id))],
-      flags: V2,
-      allowedMentions: NO_MENTIONS,
-    });
+    i.update(v2(error(message), new ContainerBuilder().addActionRowComponents(memberSelectRow(channel.id))));
 
   if (!member || !('displayAvatarURL' in member)) return void (await fail('Ce membre n’est pas sur le serveur.'));
   if (user?.bot) return void (await fail('Impossible de gérer un bot.'));
@@ -337,10 +302,10 @@ async function memberAction(
 ) {
   const member = targetId ? await i.guild.members.fetch(targetId).catch(() => null) : null;
   if (!member) {
-    return void (await i.update({ components: [error('Ce membre n’est plus sur le serveur.')], flags: V2 }));
+    return void (await i.update(v2(error('Ce membre n’est plus sur le serveur.'))));
   }
   if (member.id === ownerId) {
-    return void (await i.update({ components: [error('C’est le propriétaire du salon.')], flags: V2 }));
+    return void (await i.update(v2(error('C’est le propriétaire du salon.'))));
   }
   await i.deferUpdate();
 
@@ -428,17 +393,15 @@ async function transferOrClaim(i: ButtonInteraction<'cached'>, ctx: Ctx) {
     .setPlaceholder('À qui donner le salon ?')
     .addOptions(members.map((m) => ({ label: m.displayName.slice(0, 100), description: m.user.username, value: m.id })));
 
-  await i.reply({
-    components: [
+  await i.reply(
+    ephemeral(
       new ContainerBuilder()
         .addTextDisplayComponents(
           text('### 👑 Transférer la propriété\nLe nouveau propriétaire contrôlera le salon. L’ancien garde l’accès.'),
         )
         .addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)),
-    ],
-    flags: EPHEMERAL_V2,
-    allowedMentions: NO_MENTIONS,
-  });
+    ),
+  );
 }
 
 async function transfer(i: AnySelectMenuInteraction<'cached'>, { channel }: Ctx) {

@@ -1,15 +1,11 @@
-import { ActionRowBuilder, ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
-import { error, panel, separator, success } from '../../ui.js';
+import { ChannelType, ModalBuilder } from 'discord.js';
+import { plural } from '../../format.js';
+import { error, panel, separator, success, textInput } from '../../ui.js';
 import { channelSelect, editable, field, label, roleSelect, selected, toggle, type ConfigSection } from '../config/section.js';
 import { isValidTimezone } from './dates.js';
 import { birthdays, config } from './store.js';
 
 const ID = 'birthday';
-
-const input = (id: string, labelText: string, value: string, max: number, style = TextInputStyle.Short) =>
-  new ActionRowBuilder<TextInputBuilder>().addComponents(
-    new TextInputBuilder().setCustomId(id).setLabel(labelText).setStyle(style).setMaxLength(max).setValue(value).setRequired(true),
-  );
 
 export const configSection: ConfigSection = {
   id: ID,
@@ -21,7 +17,7 @@ export const configSection: ConfigSection = {
     const c = config.get();
     const count = Object.keys(birthdays.get()).length;
     return c.channelId
-      ? `✅ Actif · <#${c.channelId}> à ${c.hour}h · ${count} date${count > 1 ? 's' : ''} enregistrée${count > 1 ? 's' : ''}`
+      ? `✅ Actif · <#${c.channelId}> à ${c.hour}h · ${plural(count, 'date enregistrée')}`
       : '⏸️ Désactivé';
   },
 
@@ -46,10 +42,16 @@ export const configSection: ConfigSection = {
       const c = config.get();
       return new ModalBuilder()
         .setTitle('Annonces d’anniversaire')
-        .addComponents(
-          input('hour', 'Heure de l’annonce (0-23)', String(c.hour), 2),
-          input('timezone', 'Fuseau horaire (ex : Europe/Paris)', c.timezone, 50),
-          input('message', 'Message ({user} = mention, {name} = pseudo)', c.message, 500, TextInputStyle.Paragraph),
+        .addLabelComponents(
+          textInput({ id: 'hour', label: 'Heure de l’annonce (0-23)', value: String(c.hour), max: 2 }),
+          textInput({ id: 'timezone', label: 'Fuseau horaire (ex : Europe/Paris)', value: c.timezone, max: 50 }),
+          textInput({
+            id: 'message',
+            label: 'Message ({user} = mention, {name} = pseudo)',
+            value: c.message,
+            max: 500,
+            paragraph: true,
+          }),
         );
     },
   },

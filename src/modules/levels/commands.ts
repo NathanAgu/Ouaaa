@@ -1,5 +1,4 @@
 import {
-  ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
@@ -7,16 +6,30 @@ import {
   PermissionFlagsBits as F,
   SectionBuilder,
   SlashCommandBuilder,
-  ThumbnailBuilder,
   type ButtonInteraction,
   type ChatInputCommandInteraction,
   type GuildMember,
   type User,
 } from 'discord.js';
-import { editNotice, ephemeralNotice, error, info, NO_MENTIONS, panel, separator, success, text, V2 } from '../../ui.js';
+import { progressBar } from '../../format.js';
+import {
+  avatarHeader,
+  buttonRow,
+  emptyState,
+  ephemeral,
+  error,
+  info,
+  paginate,
+  pagination,
+  panel,
+  separator,
+  success,
+  text,
+  v2,
+} from '../../ui.js';
 import { changeStats, rankOf, ranking } from './engine.js';
 import { config, emptyStats, members, sortedRewards } from './store.js';
-import { formatDuration, formatNumber, levelInfo, progressBar, totalXpFor } from './xp.js';
+import { formatDuration, formatNumber, levelInfo, totalXpFor } from './xp.js';
 
 // 8 entrées × 3 composants + carte + navigation : sous la limite de 40 composants par message.
 const PAGE_SIZE = 8;
@@ -92,20 +105,17 @@ function levelHeader(who: GuildMember | User): SectionBuilder {
   const stats = members.get()[who.id] ?? emptyStats();
   const { level, current, needed } = levelInfo(stats.xp);
   const rank = rankOf(who.id);
-  return new SectionBuilder()
-    .addTextDisplayComponents(
-      text(
-        `## ${who.displayName}\nNiveau ${level}${rank ? ` · #${rank}` : ''}\n` +
-          `\`${progressBar(current, needed)}\` **${Math.floor((current / needed) * 100)} %**\n` +
-          `-# ${formatNumber(current)} / ${formatNumber(needed)} XP vers le niveau ${level + 1} · ${formatNumber(stats.xp)} XP au total`,
-      ),
-    )
-    .setThumbnailAccessory(new ThumbnailBuilder().setURL(who.displayAvatarURL({ size: 256 })));
+  return avatarHeader(
+    who,
+    `## ${who.displayName}\nNiveau ${level}${rank ? ` · #${rank}` : ''}\n` +
+      `\`${progressBar(current, needed)}\` **${Math.floor((current / needed) * 100)} %**\n` +
+      `-# ${formatNumber(current)} / ${formatNumber(needed)} XP vers le niveau ${level + 1} · ${formatNumber(stats.xp)} XP au total`,
+  );
 }
 
 async function showLevel(i: ChatInputCommandInteraction<'cached'>) {
   const user: User = i.options.getUser('membre') ?? i.user;
-  if (user.bot) return void (await i.reply(ephemeralNotice(info('Les bots ne gagnent pas d’XP.'))));
+  if (user.bot) return void (await i.reply(ephemeral(info('Les bots ne gagnent pas d’XP.'))));
 
   const member = i.options.getMember('membre') ?? (user.id === i.user.id ? i.member : null);
   const stats = members.get()[user.id] ?? emptyStats();
@@ -125,7 +135,7 @@ async function showLevel(i: ChatInputCommandInteraction<'cached'>) {
   }
   if (!config.get().enabled) card.addTextDisplayComponents(text('-# ⏸️ Le gain d’XP est actuellement désactivé.'));
 
-  await i.reply({ components: [card], flags: V2, allowedMentions: NO_MENTIONS });
+  await i.reply(v2(card));
 }
 
 // ---------------------------------------------------------------------------
@@ -137,17 +147,13 @@ async function showLevel(i: ChatInputCommandInteraction<'cached'>) {
  * (celle qui a lancé la commande : elle reste la même quand on change de page).
  */
 export function leaderboard(page: number, viewer: GuildMember | User) {
-  const entries = ranking();
-  const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
-  page = Math.min(Math.max(1, page), pages);
-  const start = (page - 1) * PAGE_SIZE;
+  const { items, page: current, pages, start } = paginate(ranking(), page, PAGE_SIZE);
 
   const container = panel({ title: '🏆 Classement', description: 'Les membres les plus actifs, à l’écrit comme en vocal.' });
 
-  const pageEntries = entries.slice(start, start + PAGE_SIZE);
-  if (!pageEntries.length) container.addTextDisplayComponents(text('*Personne n’a encore gagné d’XP.*'));
+  if (!items.length) container.addTextDisplayComponents(emptyState('Personne n’a encore gagné d’XP.'));
 
-  pageEntries.forEach(({ id, stats }, index) => {
+  items.forEach(({ id, stats }, index) => {
     const position = start + index + 1;
     // Bouton décoratif (désactivé) : médaille pour le podium, rang ensuite.
     const badge = new ButtonBuilder().setCustomId(`lvl:rank:${position}`).setStyle(ButtonStyle.Secondary).setDisabled(true);
@@ -156,11 +162,7 @@ export function leaderboard(page: number, viewer: GuildMember | User) {
     else badge.setLabel(`#${position}`);
 
     container.addSectionComponents(
-      new SectionBuilder()
-        .addTextDisplayComponents(
-          text(`・<@${id}>\nNiveau \`${levelInfo(stats.xp).level}\` - ${formatNumber(stats.xp)} xp`),
-        )
-        .setButtonAccessory(badge),
+      buttonRow(`・<@${id}>\nNiveau \`${levelInfo(stats.xp).level}\` - ${formatNumber(stats.xp)} xp`, badge),
     );
   });
 
@@ -168,27 +170,9 @@ export function leaderboard(page: number, viewer: GuildMember | User) {
     .addSeparatorComponents(separator())
     .addSectionComponents(levelHeader(viewer))
     .addSeparatorComponents(separator())
-    .addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder()
-          .setCustomId(`lvl:top:${page - 1}:${viewer.id}`)
-          .setEmoji('⬅️')
-          .setStyle(ButtonStyle.Secondary)
-          .setDisabled(page <= 1),
-        new ButtonBuilder()
-          .setCustomId('lvl:page')
-          .setLabel(`Page ${page}/${pages}`)
-          .setStyle(ButtonStyle.Secondary)
-          .setDisabled(true),
-        new ButtonBuilder()
-          .setCustomId(`lvl:top:${page + 1}:${viewer.id}`)
-          .setEmoji('➡️')
-          .setStyle(ButtonStyle.Secondary)
-          .setDisabled(page >= pages),
-      ),
-    );
+    .addActionRowComponents(pagination((target) => `lvl:top:${target}:${viewer.id}`, current, pages));
 
-  return { components: [container], flags: V2, allowedMentions: NO_MENTIONS } as const;
+  return v2(container);
 }
 
 export async function handleButton(i: ButtonInteraction<'cached'>): Promise<void> {
@@ -208,15 +192,15 @@ export async function handleButton(i: ButtonInteraction<'cached'>): Promise<void
 async function admin(i: ChatInputCommandInteraction<'cached'>) {
   const sub = i.options.getSubcommand();
   const user = i.options.getUser('membre', true);
-  if (user.bot) return void (await i.reply(ephemeralNotice(error('Les bots ne gagnent pas d’XP.'))));
+  if (user.bot) return void (await i.reply(ephemeral(error('Les bots ne gagnent pas d’XP.'))));
 
   const member = i.options.getMember('membre');
   if (!member) {
-    if (sub !== 'reinitialiser') return void (await i.reply(ephemeralNotice(error('Ce membre n’est pas sur le serveur.'))));
+    if (sub !== 'reinitialiser') return void (await i.reply(ephemeral(error('Ce membre n’est pas sur le serveur.'))));
     members.update((all) => {
       delete all[user.id];
     });
-    return void (await i.reply(ephemeralNotice(success(`Les statistiques de ${user} ont été supprimées.`))));
+    return void (await i.reply(ephemeral(success(`Les statistiques de ${user} ont été supprimées.`))));
   }
 
   await i.deferReply({ flags: MessageFlags.Ephemeral });
@@ -242,5 +226,5 @@ async function admin(i: ChatInputCommandInteraction<'cached'>) {
   }
 
   const xp = members.get()[member.id]?.xp ?? 0;
-  await i.editReply(editNotice(success(`${member} est maintenant **niveau ${level}** (${formatNumber(xp)} XP).`)));
+  await i.editReply(v2(success(`${member} est maintenant **niveau ${level}** (${formatNumber(xp)} XP).`)));
 }

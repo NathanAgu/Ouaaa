@@ -1,29 +1,10 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ChannelType,
-  ModalBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-} from 'discord.js';
-import { error, panel, separator, success } from '../../ui.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ModalBuilder } from 'discord.js';
+import { error, panel, separator, success, textInput } from '../../ui.js';
 import { cfgId, channelSelect, editable, field, label, selected, toggle, type ConfigSection } from '../config/section.js';
 import { createCategory, createHub } from './commands.js';
 import { config } from './store.js';
 
 const ID = 'tempvoice';
-
-const input = (id: string, labelText: string, value: string, max: number, required = true) => {
-  const builder = new TextInputBuilder()
-    .setCustomId(id)
-    .setLabel(labelText)
-    .setStyle(TextInputStyle.Short)
-    .setMaxLength(max)
-    .setRequired(required);
-  if (value) builder.setValue(value);
-  return new ActionRowBuilder<TextInputBuilder>().addComponents(builder);
-};
 
 export const configSection: ConfigSection = {
   id: ID,
@@ -81,10 +62,16 @@ export const configSection: ConfigSection = {
       const c = config.get();
       return new ModalBuilder()
         .setTitle('Réglages par défaut')
-        .addComponents(
-          input('name', 'Nom ({user}, {username}, {count})', c.nameTemplate, 100),
-          input('limit', 'Limite de membres (0 = illimité)', String(c.defaultLimit), 2),
-          input('bitrate', 'Bitrate en kbps (vide = défaut Discord)', c.bitrate ? String(c.bitrate) : '', 3, false),
+        .addLabelComponents(
+          textInput({ id: 'name', label: 'Nom ({user}, {username}, {count})', value: c.nameTemplate, max: 100 }),
+          textInput({ id: 'limit', label: 'Limite de membres (0 = illimité)', value: String(c.defaultLimit), max: 2 }),
+          textInput({
+            id: 'bitrate',
+            label: 'Bitrate en kbps (vide = défaut Discord)',
+            value: c.bitrate ? String(c.bitrate) : '',
+            max: 3,
+            required: false,
+          }),
         );
     },
   },

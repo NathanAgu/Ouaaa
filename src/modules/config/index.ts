@@ -5,7 +5,6 @@ import {
   Events,
   GatewayIntentBits,
   PermissionFlagsBits as F,
-  SectionBuilder,
   SlashCommandBuilder,
   type Client,
   type ContainerBuilder,
@@ -14,7 +13,7 @@ import {
   type Partials,
 } from 'discord.js';
 import { env } from '../../env.js';
-import { EPHEMERAL_V2, ephemeralNotice, error, NO_MENTIONS, panel, separator, text, V2 } from '../../ui.js';
+import { buttonRow, ephemeral, error, panel, separator, v2 } from '../../ui.js';
 import type { ConfigInteraction, ConfigSection } from './section.js';
 
 export type { ConfigSection } from './section.js';
@@ -33,11 +32,10 @@ export function createConfigModule(sections: ConfigSection[]) {
 
     for (const s of sections) {
       container.addSectionComponents(
-        new SectionBuilder()
-          .addTextDisplayComponents(text(`${s.emoji} **${s.name}**\n-# ${s.summary()}`))
-          .setButtonAccessory(
-            new ButtonBuilder().setCustomId(`cfg:nav:${s.id}`).setLabel('Configurer').setEmoji('⚙️').setStyle(ButtonStyle.Secondary),
-          ),
+        buttonRow(
+          `${s.emoji} **${s.name}**\n-# ${s.summary()}`,
+          new ButtonBuilder().setCustomId(`cfg:nav:${s.id}`).setLabel('Configurer').setEmoji('⚙️').setStyle(ButtonStyle.Secondary),
+        ),
       );
     }
     return container;
@@ -54,21 +52,16 @@ export function createConfigModule(sections: ConfigSection[]) {
       );
   }
 
-  const view = (container: ContainerBuilder, feedback?: ContainerBuilder | void) =>
-    ({
-      components: feedback ? [feedback, container] : [container],
-      flags: V2,
-      allowedMentions: NO_MENTIONS,
-    }) as const;
+  const view = (container: ContainerBuilder, feedback?: ContainerBuilder | void) => v2(...(feedback ? [feedback, container] : [container]));
 
   async function handleComponent(i: ConfigInteraction): Promise<void> {
     if (!i.memberPermissions.has(F.ManageGuild)) {
-      await i.reply(ephemeralNotice(error('Il faut la permission « Gérer le serveur ».')));
+      await i.reply(ephemeral(error('Il faut la permission « Gérer le serveur ».')));
       return;
     }
     // Une modale est toujours ouverte depuis le panneau ; sinon, le panneau n'existe plus.
     if (i.isModalSubmit() && !i.isFromMessage()) {
-      await i.reply(ephemeralNotice(error('Ce panneau a expiré : relance `/config`.')));
+      await i.reply(ephemeral(error('Ce panneau a expiré : relance `/config`.')));
       return;
     }
     const message = i as Exclude<ConfigInteraction, ModalSubmitInteraction<'cached'>> | ModalMessageModalSubmitInteraction<'cached'>;
@@ -101,7 +94,7 @@ export function createConfigModule(sections: ConfigSection[]) {
       if (!interaction.inCachedGuild() || interaction.guildId !== env.guildId) return;
       try {
         if (interaction.isChatInputCommand() && interaction.commandName === 'config') {
-          await interaction.reply({ components: [home()], flags: EPHEMERAL_V2, allowedMentions: NO_MENTIONS });
+          await interaction.reply(ephemeral(home()));
         } else if (
           (interaction.isButton() || interaction.isAnySelectMenu() || interaction.isModalSubmit()) &&
           interaction.customId.startsWith('cfg:')
